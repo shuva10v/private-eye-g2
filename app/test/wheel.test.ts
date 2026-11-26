@@ -113,3 +113,12 @@ describe('nothing sensitive is logged', () => {
     expect(seen).toEqual([['[EvenAppBridge] Bridge initialized']])
   })
 })
+
+describe('layout', () => {
+  it('keeps the title to one line and the screen to 9 lines', () => {
+    const w = new PinWheel({ title: 'Send 0.05 GRAM to ' + 'x'.repeat(60) })
+    const lines = w.render().split('\n')
+    expect(lines[0].length).toBeLessThanOrEqual(44)
+    expect(lines).toHaveLength(9)
+  })
+})

@@ -14,8 +14,19 @@ export const SIGNATURE_VALIDITY_S = 60
 
 export class PayError extends Error {}
 
+/** Short label for the lens: addresses as 0QD9...REx7z, names clipped to fit one line. */
+export function displayName(name: string): string {
+  try {
+    const a = Address.parse(name).toString({ testOnly: true, bounceable: false })
+    return `${a.slice(0, 4)}...${a.slice(-5)}`
+  } catch {
+    return name.length > 28 ? `${name.slice(0, 25)}...` : name
+  }
+}
+
 export interface Prepared {
   intent: Intent
+  label: string
   to: Address
   amountNano: bigint
   amountText: string
@@ -64,6 +75,7 @@ export async function prepare(kv: KV, e: Enrolment, raw: unknown): Promise<Prepa
   const dest = await getAccount(to.toString())
   return {
     intent,
+    label: displayName(intent.name),
     to,
     amountNano,
     amountText: formatGram(amountNano),

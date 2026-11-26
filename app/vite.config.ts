@@ -6,7 +6,7 @@ export default defineConfig({
     port: 5174,
     strictPort: true,
     // Same-origin in development: the app calls /api/*, Vite forwards to the bot server.
-    proxy: { '/api': 'http://localhost:8787' },
+    proxy: { '/api': 'http://127.0.0.1:8788' },
   },
   build: { target: 'esnext' },
 })

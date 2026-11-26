@@ -80,8 +80,10 @@ export class PinWheel {
     // marked centre row. Two neighbours either side.
     const pad = ' '.repeat(40)
     const progress = Array.from({ length: this.length }, (_, i) => (i < this.digits.length ? '●' : '○')).join(' ')
+    // One line only: a wrapped title would push the wheel off the 288 px screen.
+    const title = this.opts.title.length > 44 ? `${this.opts.title.slice(0, 41)}...` : this.opts.title
     return [
-      this.opts.title,
+      title,
       '',
       `${pad}    ${at(-2)}`,
       `${pad}    ${at(-1)}`,

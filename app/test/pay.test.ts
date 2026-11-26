@@ -45,7 +45,7 @@ describe('signAndSend', () => {
     const { enrolment } = await enrol(kv, [2, 5, 8, 0])
     const wrong = keyPairFromSeed(Buffer.alloc(32, 1))
     const p = {
-      intent: { ...good, id: 'x' }, to: Address.parse(good.address), amountNano: 1n, amountText: '0.000000001',
+      intent: { ...good, id: 'x' }, label: 'test', to: Address.parse(good.address), amountNano: 1n, amountText: '0.000000001',
       addressTail: 'REx7z', seqno: 0, bounce: false,
     }
     await expect(signAndSend(kv, enrolment, p, wrong)).rejects.toThrow('Key mismatch')
@@ -53,5 +53,15 @@ describe('signAndSend', () => {
     expect(await wasUsed(kv, 'x')).toBe(false)
     expect(fetchSpy).not.toHaveBeenCalled()
     fetchSpy.mockRestore()
+  })
+})
+
+describe('displayName', () => {
+  it('shortens addresses and long names for the lens', async () => {
+    const { displayName } = await import('../src/pay')
+    expect(displayName('0QD9IzZvb59a4-luDvzMpIeg4hwwIPevM3fcnykNbmyREx7z')).toBe('0QD9...REx7z')
+    expect(displayName('0:fd23366f6f9f5ae3e96e0efccca487a0e21c3020f7af3377dc9f290d6e6c9113')).toBe('0QD9...REx7z')
+    expect(displayName('vova.ton')).toBe('vova.ton')
+    expect(displayName('a'.repeat(40) + '.ton')).toBe('a'.repeat(25) + '...')
   })
 })

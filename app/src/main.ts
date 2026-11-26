@@ -11,11 +11,14 @@ import { PayError, prepare, signAndSend, type Prepared } from './pay'
 import { assertTestnet, explorerTx, waitForTransaction } from './ton'
 import type { Gesture } from './input'
 import type { Intent } from '@pinwheel/shared'
+import { Api, type Outcome } from './api'
 
 const phone = mountPhone()
 const glasses = await connectGlasses('PIN Wheel\n\nStarting...')
 const kv = mirrorKV(bridgeKV(glasses.bridge), webKV())
 const lockout = new Lockout(kv)
+const api = new Api(kv)
+await api.load()
 
 // ---- screens ---------------------------------------------------------------
 
@@ -68,32 +71,61 @@ try {
   phone.status(`Stored wallet unreadable: ${(err as Error).message}`)
 }
 
-// M3: a hard-coded payment request. M4 replaces this with intents from the bot.
-function demoIntent(): Intent {
-  return {
-    id: crypto.randomUUID(),
-    name: 'test wallet',
-    address: '0QD9IzZvb59a4-luDvzMpIeg4hwwIPevM3fcnykNbmyREx7z',
-    amountNano: '50000000', // 0.05 GRAM
-    comment: 'PIN Wheel M3',
-    nonce: crypto.randomUUID(),
-    expiresAt: Date.now() + 10 * 60_000,
-  }
-}
-
 // ---- flows -----------------------------------------------------------------
 
+/** Intent currently on screen (confirm, wheel or in flight); polling pauses while set. */
+let active: { intent: Intent; abort: (why: string) => void } | null = null
+
 function home() {
+  active = null
   if (!enrolment) {
     phone.status('Not set up. Choose a PIN on the glasses.')
     phone.wallet(null)
+    phone.pairing('hidden')
     return idle('Welcome to PIN Wheel\n\nTap to choose a 4-digit PIN.\nYou will enter it twice.', setup)
   }
-  phone.status('Ready.')
   phone.wallet(enrolment.address, 'Fund it from the testnet faucet: @testgiver_ton_bot')
   console.log(`[pinwheel] wallet ${enrolment.address}`)
-  idle(`PIN Wheel\n\nWallet ...${tail(enrolment.address)}\n\nTap to pay the demo request.`, () => pay(demoIntent()))
+  if (!api.paired) {
+    phone.status('Ready. Pair with Telegram to receive payment requests.')
+    phone.pairing('unpaired')
+    return idle(`PIN Wheel\n\nWallet ...${tail(enrolment.address)}\n\nPair with Telegram on your phone.`, home)
+  }
+  phone.status('Ready. Waiting for payment requests.')
+  phone.pairing('paired')
+  idle(`PIN Wheel\n\nWallet ...${tail(enrolment.address)}\n\nWaiting for requests from\nyour Telegram bot.`, () => void checkInbox())
 }
+
+// ---- inbox: poll the server while the app is open --------------------------
+
+const seen = new Set<string>()
+let polling = false
+
+async function checkInbox() {
+  if (polling || !api.paired || !enrolment) return
+  polling = true
+  try {
+    if (active) {
+      // Cancelled in Telegram (or expired) while on screen: drop it, unless already signing.
+      if (!(await api.isOpen(active.intent.id))) active?.abort('Request cancelled\nor expired.')
+      return
+    }
+    if (mode.m !== 'idle') return
+    const intent = await api.nextIntent()
+    if (!intent || seen.has(intent.id) || !enrolment) {
+      if (!api.paired) home()
+      return
+    }
+    seen.add(intent.id)
+    console.log('[pinwheel] payment request received')
+    pay(intent)
+  } catch {
+    // offline: try again on the next tick
+  } finally {
+    polling = false
+  }
+}
+setInterval(checkInbox, 2500)
 
 function setup() {
   askPin('New PIN (1 of 2)', first => {
@@ -126,43 +158,59 @@ function setup() {
 
 async function pay(intent: Intent) {
   const e = enrolment!
+  // 'review' covers the confirm screen and the wheel; once 'committed', no abort.
+  let stage: 'review' | 'committed' | 'done' = 'review'
+  const finish = (o: Outcome | null, screen: string, status: string) => {
+    stage = 'done'
+    if (o) void api.report(intent.id, o)
+    phone.status(status)
+    idle(`${screen}\n\nTap to continue.`, home)
+  }
+  active = {
+    intent,
+    abort: why => {
+      if (stage !== 'review') return
+      if (mode.m === 'wheel') mode.wheel.cancel()
+      stage = 'done'
+      phone.status(why.replace(/\n/g, ' '))
+      idle(`${why}\n\nTap to continue.`, home)
+    },
+  }
+
   await busy('Checking the request...')
   let p: Prepared
   try {
     p = await prepare(kv, e, intent)
   } catch (err) {
     const msg = err instanceof PayError ? err.message : `Network error: ${(err as Error).message}`
-    phone.status(msg)
-    return idle(`${msg.slice(0, 160)}\n\nTap to go back.`, home)
+    if (msg === 'Request expired') return finish({ status: 'expired' }, 'Request expired.', msg)
+    return finish({ status: 'failed', reason: msg }, msg.slice(0, 160), msg)
   }
-  const what = `Send ${p.amountText} GRAM to ${p.intent.name}`
+  const what = `Send ${p.amountText} GRAM to ${p.label}`
   const confirm = () => {
     const left = Math.max(0, Math.round((p.intent.expiresAt - Date.now()) / 60_000))
     idle(
-      `Send ${p.amountText} GRAM\nto ${p.intent.name}\naddress ...${p.addressTail}\n${p.intent.comment ? `"${p.intent.comment}"\n` : ''}Expires in ${left} min\n\nTap to approve with your PIN.`,
+      `Send ${p.amountText} GRAM\nto ${p.label}\naddress ...${p.addressTail}\n${p.intent.comment ? `"${p.intent.comment}"\n` : ''}Expires in ${left} min\n\nTap to approve with your PIN.`,
       enterPin,
-      reject,
+      () => finish({ status: 'rejected' }, 'Request rejected.', 'Request rejected.'),
       'Double tap to reject.',
     )
   }
-  const reject = () => {
-    phone.status('Request rejected.')
-    idle('Request rejected.\n\nTap to continue.', home)
-  }
   const enterPin = async () => {
     const lockedMs = await lockout.remainingMs()
-    if (lockedMs > 0) return idle(`Too many wrong PINs.\nTry again in ${Math.ceil(lockedMs / 60_000)} min.\n\nTap to go back.`, home)
-    if (p.intent.expiresAt <= Date.now()) return idle('Request expired.\n\nTap to go back.', home)
+    if (lockedMs > 0)
+      return finish({ status: 'failed', reason: 'PIN entry locked' }, `Too many wrong PINs.\nTry again in ${Math.ceil(lockedMs / 60_000)} min.`, 'PIN entry locked.')
+    if (p.intent.expiresAt <= Date.now()) return finish({ status: 'expired' }, 'Request expired.', 'Request expired.')
     askPin(what, digits => approve(digits), confirm)
   }
   const approve = async (digits: number[]) => {
+    stage = 'committed'
     await busy('Checking PIN...')
     let r: Awaited<ReturnType<typeof unlock>>
     try {
       r = await unlock(e, digits)
     } catch (err) {
-      phone.status((err as Error).message)
-      return idle('Cannot unlock this wallet.\nSee your phone.\n\nTap to go back.', home)
+      return finish({ status: 'failed', reason: 'wallet cannot be unlocked' }, 'Cannot unlock this wallet.\nSee your phone.', (err as Error).message)
     } finally {
       digits.fill(0)
     }
@@ -170,22 +218,36 @@ async function pay(intent: Intent) {
       const { left, lockedMs } = await lockout.fail()
       console.log(`[pinwheel] wrong PIN; ${left} attempts left`)
       if (lockedMs) {
+        stage = 'done'
+        void api.lockout(lockedMs / 60_000) // the server cancels the request and warns the user
         phone.status(`Too many wrong PINs. Locked for ${lockedMs / 60_000} min. Request cancelled.`)
-        // M4: tell the server so the bot can warn the user.
-        return idle(`Wrong PIN.\nToo many wrong PINs:\nlocked for ${lockedMs / 60_000} min.\n\nRequest cancelled. Tap to go back.`, home)
+        return idle(`Wrong PIN.\nToo many wrong PINs:\nlocked for ${lockedMs / 60_000} min.\n\nRequest cancelled. Tap to continue.`, home)
       }
+      stage = 'review'
       phone.status(`Wrong PIN. ${left} ${left === 1 ? 'try' : 'tries'} left.`)
-      return idle(`Wrong PIN.\n${left} ${left === 1 ? 'try' : 'tries'} left.\n\nTap to try again.`, enterPin, reject, 'Double tap to reject.')
+      return idle(
+        `Wrong PIN.\n${left} ${left === 1 ? 'try' : 'tries'} left.\n\nTap to try again.`,
+        enterPin,
+        () => finish({ status: 'rejected' }, 'Request rejected.', 'Request rejected.'),
+        'Double tap to reject.',
+      )
     }
     await lockout.success()
+    // Last check before signing: the request may have been cancelled in Telegram.
+    if (!(await api.isOpen(intent.id).catch(() => false))) {
+      wipe(r.keyPair)
+      stage = 'done'
+      phone.status('Request was cancelled or expired. Nothing was sent.')
+      return idle('Request cancelled\nor expired.\nNothing was sent.\n\nTap to continue.', home)
+    }
     await busy('Signing and sending...')
     let normHash: string
     try {
       ;({ normHash } = await signAndSend(kv, e, p, r.keyPair))
     } catch (err) {
       wipe(r.keyPair)
-      phone.status(`Send failed: ${(err as Error).message}`)
-      return idle(`Send failed.\n${(err as Error).message.slice(0, 100)}\n\nTap to go back.`, home)
+      const m = (err as Error).message
+      return finish({ status: 'failed', reason: m.slice(0, 100) }, `Send failed.\n${m.slice(0, 100)}`, `Send failed: ${m}`)
     }
     console.log(`[pinwheel] broadcast; message hash ${normHash}`)
     phone.status('Sent. Waiting for the network...')
@@ -193,22 +255,35 @@ async function pay(intent: Intent) {
     const tx = await waitForTransaction(normHash).catch(() => null)
     if (!tx) {
       phone.result(`Not confirmed yet. Message hash ${normHash}`)
-      return idle(`${what}\n\nSent, not confirmed yet.\nCheck your phone.\n\nTap to continue.`, home)
+      return finish(null, `${what}\n\nSent, not confirmed yet.\nCheck your phone.`, 'Sent, not confirmed yet.')
     }
     console.log(`[pinwheel] tx ${tx.hash} success=${tx.success}`)
-    phone.status(tx.success ? `Sent ${p.amountText} GRAM to ${p.intent.name}.` : `Transaction failed: ${tx.reason}`)
     phone.result(`Transaction ${tx.hash}`, explorerTx(tx.hash))
-    idle(
-      tx.success
-        ? `Sent ${p.amountText} GRAM\nto ${p.intent.name}\n\nTx ...${tx.hash.slice(-8)}\nLink is on your phone.\n\nTap to continue.`
-        : `Transfer failed: ${tx.reason}\n\nTap to continue.`,
-      home,
-    )
+    if (tx.success)
+      finish({ status: 'sent', txHash: tx.hash }, `Sent ${p.amountText} GRAM\nto ${p.label}\n\nTx ...${tx.hash.slice(-8)}\nLink is on your phone.`, `Sent ${p.amountText} GRAM to ${p.label}.`)
+    else finish({ status: 'failed', reason: tx.reason }, `Transfer failed: ${tx.reason}`, `Transaction failed: ${tx.reason}`)
   }
   confirm()
 }
 
+phone.onPair(async code => {
+  if (!enrolment) return
+  try {
+    await api.pair(code, enrolment.address, enrolment.publicKey)
+    phone.pairing('paired')
+    home()
+  } catch (err) {
+    phone.pairing('unpaired', `Pairing failed: ${(err as Error).message}`)
+  }
+})
+
+phone.onUnpair(async () => {
+  await api.unpair()
+  home()
+})
+
 phone.onReset(async () => {
+  await api.unpair()
   await clearEnrolment(kv)
   enrolment = null
   home()
@@ -231,7 +306,12 @@ glasses.onGesture((g: Gesture) => {
   else if (g === 'press') {
     const r = wheel.press()
     if (r?.kind === 'done') return done(r.digits)
-  } else if (g === 'fg-exit' || g === 'exit') return (wheel.cancel(), home())
+  } else if (g === 'fg-exit' || g === 'exit') {
+    // Leaving mid-entry discards the digits; the request is shown again on return.
+    wheel.cancel()
+    if (active) seen.delete(active.intent.id)
+    return home()
+  }
   else return
   glasses.show(wheel.render())
 })

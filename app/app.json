@@ -11,7 +11,7 @@
       "name": "network",
       "desc": "Receive payment requests from your bot and broadcast signed transfers to TON testnet.",
       "whitelist": [
-        "http://localhost:8787",
+        "http://localhost:8788",
         "https://testnet.tonapi.io",
         "https://testnet.toncenter.com"
       ]
