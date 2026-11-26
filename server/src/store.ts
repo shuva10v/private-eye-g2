@@ -1,12 +1,19 @@
-// Server state: pairing codes, paired devices, intents. Persisted to a JSON file.
-// Holds no PIN, phone secret, private key or gesture data: the app never sends them.
+// Server state: pairing codes, paired devices, intents. Holds no PIN, phone secret,
+// private key or gesture data: the app never sends them.
+//
+// Keys:  code#<6 digits> -> {chatId, expiresAt}          (TTL)
+//        device#<id>     -> Device
+//        token#<sha256>  -> {deviceId}
+//        chat#<chatId>   -> {deviceId}
+//        intent#<id>     -> IntentRecord                  (TTL, 7 days)
+//        open#<deviceId> -> {intentId}                    (the one open intent)
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
 import type { Intent } from '@pinwheel/shared'
+import type { CasKV } from './kv'
 
 export const PAIR_CODE_TTL_MS = 10 * 60_000
 export const INTENT_TTL_MS = 5 * 60_000
+const INTENT_KEEP_S = 7 * 24 * 3600
 
 export interface Device {
   id: string
@@ -28,129 +35,136 @@ export interface IntentRecord {
   txHash?: string
 }
 
-interface State {
-  devices: Device[]
-  intents: IntentRecord[]
-}
-
 export const hashToken = (t: string) => createHash('sha256').update(t).digest('hex')
+const OPEN: IntentStatus[] = ['pending', 'delivered']
 
 export class Store {
-  private codes = new Map<string, { chatId: number; expiresAt: number }>() // memory only
-  private state: State = { devices: [], intents: [] }
+  constructor(private kv: CasKV, private now: () => number = Date.now) {}
 
-  constructor(private file: string | null, private now: () => number = Date.now) {
-    if (file && existsSync(file)) this.state = JSON.parse(readFileSync(file, 'utf8'))
+  private ttl(ms: number) {
+    return Math.floor((this.now() + ms) / 1000)
   }
 
-  private save() {
-    if (!this.file) return
-    mkdirSync(dirname(this.file), { recursive: true })
-    writeFileSync(`${this.file}.tmp`, JSON.stringify(this.state, null, 1))
-    renameSync(`${this.file}.tmp`, this.file)
+  /** Read-modify-write one key with retries. fn returns the new value, or undefined to skip. */
+  private async mutate<T>(key: string, fn: (cur: T | null) => T | undefined, ttl?: number): Promise<T | null> {
+    for (let i = 0; i < 8; i++) {
+      const cur = await this.kv.get<T>(key)
+      const next = fn(cur ? cur.value : null)
+      if (next === undefined) return cur ? cur.value : null
+      if (await this.kv.put(key, next, cur ? cur.version : null, ttl)) return next
+    }
+    throw new Error('storage busy')
   }
 
   // ---- pairing -------------------------------------------------------------
 
-  newPairCode(chatId: number): string {
-    for (const [c, v] of this.codes) if (v.chatId === chatId || v.expiresAt < this.now()) this.codes.delete(c)
-    let code: string
-    do code = String(randomInt(0, 1_000_000)).padStart(6, '0')
-    while (this.codes.has(code))
-    this.codes.set(code, { chatId, expiresAt: this.now() + PAIR_CODE_TTL_MS })
-    return code
+  async newPairCode(chatId: number): Promise<string> {
+    for (;;) {
+      const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
+      if (await this.kv.put(`code#${code}`, { chatId, expiresAt: this.now() + PAIR_CODE_TTL_MS }, null, this.ttl(PAIR_CODE_TTL_MS)))
+        return code
+    }
   }
 
-  /** Redeem a code. Returns the device token (shown once) or null. One device per chat. */
-  pair(code: string, address: string, publicKey: string): { token: string; device: Device } | null {
-    const c = this.codes.get(code)
+  /** Redeem a code (atomic, single use). Returns the device token (shown once) or null. */
+  async pair(code: string, address: string, publicKey: string): Promise<{ token: string; device: Device } | null> {
+    const c = await this.kv.del<{ chatId: number; expiresAt: number }>(`code#${code}`)
     if (!c || c.expiresAt < this.now()) return null
-    this.codes.delete(code)
+    const old = await this.deviceByChat(c.chatId)
+    if (old) await this.unpair(old.id) // one device per chat; re-pairing replaces it
     const token = randomBytes(32).toString('base64url')
     const device: Device = { id: randomUUID(), tokenHash: hashToken(token), chatId: c.chatId, address, publicKey, pairedAt: this.now() }
-    // Re-pairing replaces the old device and cancels its open intents.
-    for (const old of this.state.devices.filter(d => d.chatId === c.chatId)) this.cancelOpen(old.id)
-    this.state.devices = this.state.devices.filter(d => d.chatId !== c.chatId).concat(device)
-    this.save()
+    await this.kv.put(`device#${device.id}`, device, null)
+    await this.kv.put(`token#${device.tokenHash}`, { deviceId: device.id }, null)
+    await this.mutate(`chat#${c.chatId}`, () => ({ deviceId: device.id }))
     return { token, device }
   }
 
-  deviceByToken(token: string): Device | null {
-    const h = hashToken(token)
-    return this.state.devices.find(d => d.tokenHash === h) ?? null
+  async deviceByToken(token: string): Promise<Device | null> {
+    const t = await this.kv.get<{ deviceId: string }>(`token#${hashToken(token)}`)
+    return t ? ((await this.kv.get<Device>(`device#${t.value.deviceId}`))?.value ?? null) : null
   }
 
-  deviceByChat(chatId: number): Device | null {
-    return this.state.devices.find(d => d.chatId === chatId) ?? null
+  async deviceByChat(chatId: number): Promise<Device | null> {
+    const c = await this.kv.get<{ deviceId: string }>(`chat#${chatId}`)
+    return c ? ((await this.kv.get<Device>(`device#${c.value.deviceId}`))?.value ?? null) : null
   }
 
-  unpair(deviceId: string): void {
-    this.cancelOpen(deviceId)
-    this.state.devices = this.state.devices.filter(d => d.id !== deviceId)
-    this.save()
+  async unpair(deviceId: string): Promise<void> {
+    await this.cancelOpen(deviceId)
+    const d = await this.kv.del<Device>(`device#${deviceId}`)
+    if (!d) return
+    await this.kv.del(`token#${d.tokenHash}`)
+    const c = await this.kv.get<{ deviceId: string }>(`chat#${d.chatId}`)
+    if (c?.value.deviceId === deviceId) await this.kv.del(`chat#${d.chatId}`, c.version)
   }
 
   // ---- intents ---------------------------------------------------------------
 
-  /** Create an intent for the chat's device. Any older open intent is cancelled (returned). */
-  createIntent(device: Device, fields: Pick<Intent, 'name' | 'address' | 'amountNano' | 'comment'>) {
-    const replaced = this.cancelOpen(device.id)
-    const intent: Intent = {
-      id: randomUUID(),
-      ...fields,
-      nonce: randomBytes(16).toString('base64url'),
-      expiresAt: this.now() + INTENT_TTL_MS,
-    }
-    this.state.intents.push({ intent, deviceId: device.id, chatId: device.chatId, status: 'pending', createdAt: this.now() })
-    this.state.intents = this.state.intents.slice(-500)
-    this.save()
+  /** Create an intent for the device. Any older open intent is cancelled (returned). */
+  async createIntent(device: Device, fields: Pick<Intent, 'name' | 'address' | 'amountNano' | 'comment'>) {
+    const replaced = await this.cancelOpen(device.id)
+    const intent: Intent = { id: randomUUID(), ...fields, nonce: randomBytes(16).toString('base64url'), expiresAt: this.now() + INTENT_TTL_MS }
+    const rec: IntentRecord = { intent, deviceId: device.id, chatId: device.chatId, status: 'pending', createdAt: this.now() }
+    await this.kv.put(`intent#${intent.id}`, rec, null, this.ttl(INTENT_KEEP_S * 1000))
+    await this.mutate(`open#${device.id}`, () => ({ intentId: intent.id }))
     return { intent, replaced }
   }
 
-  private expire() {
-    let changed = false
-    for (const r of this.state.intents)
-      if ((r.status === 'pending' || r.status === 'delivered') && r.intent.expiresAt <= this.now()) {
-        r.status = 'expired'
-        changed = true
-      }
-    if (changed) this.save()
-  }
-
-  /** The open intent for a device, if any. Marks it delivered. */
-  openIntent(deviceId: string): Intent | null {
-    this.expire()
-    const r = this.state.intents.find(r => r.deviceId === deviceId && (r.status === 'pending' || r.status === 'delivered'))
-    if (!r) return null
-    if (r.status === 'pending') {
-      r.status = 'delivered'
-      this.save()
-    }
-    return r.intent
-  }
-
-  record(id: string): IntentRecord | null {
-    return this.state.intents.find(r => r.intent.id === id) ?? null
-  }
-
-  /** Close an open intent with a final status. Only the owning device may do this, once. */
-  close(deviceId: string, id: string, status: Exclude<IntentStatus, 'pending' | 'delivered'>, txHash?: string): IntentRecord | null {
-    const r = this.record(id)
-    if (!r || r.deviceId !== deviceId) return null
-    // The chain is the truth: a transfer the device saw confirmed may close an intent that was
-    // meanwhile cancelled or expired. Other outcomes only close an intent that is still open.
-    const closable: IntentStatus[] = status === 'sent' ? ['pending', 'delivered', 'expired', 'cancelled'] : ['pending', 'delivered', 'expired']
-    if (!closable.includes(r.status)) return null
-    r.status = status
-    if (txHash) r.txHash = txHash
-    this.save()
+  async record(id: string): Promise<IntentRecord | null> {
+    const r = (await this.kv.get<IntentRecord>(`intent#${id}`))?.value ?? null
+    if (r && OPEN.includes(r.status) && r.intent.expiresAt <= this.now()) return { ...r, status: 'expired' }
     return r
   }
 
-  cancelOpen(deviceId: string): IntentRecord[] {
-    const open = this.state.intents.filter(r => r.deviceId === deviceId && (r.status === 'pending' || r.status === 'delivered'))
-    for (const r of open) r.status = 'cancelled'
-    if (open.length) this.save()
-    return open
+  private async openRecord(deviceId: string): Promise<IntentRecord | null> {
+    const o = await this.kv.get<{ intentId: string }>(`open#${deviceId}`)
+    if (!o) return null
+    const r = await this.record(o.value.intentId)
+    if (!r || !OPEN.includes(r.status)) {
+      await this.kv.del(`open#${deviceId}`, o.version)
+      return null
+    }
+    return r
+  }
+
+  /** The open intent for a device, if any. Marks it delivered. */
+  async openIntent(deviceId: string): Promise<Intent | null> {
+    const r = await this.openRecord(deviceId)
+    if (!r) return null
+    if (r.status === 'pending')
+      await this.mutate<IntentRecord>(`intent#${r.intent.id}`, cur => (cur?.status === 'pending' ? { ...cur, status: 'delivered' } : undefined))
+    return r.intent
+  }
+
+  /** Close an intent with a final status. Only the owning device may do this, once. */
+  async close(deviceId: string, id: string, status: Exclude<IntentStatus, 'pending' | 'delivered'>, txHash?: string): Promise<IntentRecord | null> {
+    // The chain is the truth: a transfer the device saw confirmed may close an intent that was
+    // meanwhile cancelled or expired. Other outcomes only close an intent that is still open.
+    const closable: IntentStatus[] = status === 'sent' ? ['pending', 'delivered', 'expired', 'cancelled'] : ['pending', 'delivered', 'expired']
+    let closed: IntentRecord | null = null
+    await this.mutate<IntentRecord>(`intent#${id}`, cur => {
+      closed = null // reset on every attempt: a retry after a lost race must not keep a stale result
+      if (!cur || cur.deviceId !== deviceId) return undefined
+      const effective = OPEN.includes(cur.status) && cur.intent.expiresAt <= this.now() ? 'expired' : cur.status
+      if (!closable.includes(effective)) return undefined
+      closed = { ...cur, status, ...(txHash ? { txHash } : {}) }
+      return closed
+    }, this.ttl(INTENT_KEEP_S * 1000))
+    return closed
+  }
+
+  async cancelOpen(deviceId: string): Promise<IntentRecord[]> {
+    const o = await this.kv.get<{ intentId: string }>(`open#${deviceId}`)
+    if (!o) return []
+    await this.kv.del(`open#${deviceId}`, o.version)
+    let cancelled: IntentRecord | null = null
+    await this.mutate<IntentRecord>(`intent#${o.value.intentId}`, cur => {
+      cancelled = null // reset on every attempt (see close)
+      if (!cur || !OPEN.includes(cur.status)) return undefined
+      cancelled = { ...cur, status: 'cancelled' }
+      return cancelled
+    }, this.ttl(INTENT_KEEP_S * 1000))
+    return cancelled ? [cancelled] : []
   }
 }

@@ -29,8 +29,8 @@ export async function handleMessage(deps: BotDeps, chatId: number, text: string)
   const cmd = t.split(/\s+/)[0].toLowerCase().replace(/@\w+$/, '')
 
   if (cmd === '/start') {
-    const code = store.newPairCode(chatId)
-    const existing = store.deviceByChat(chatId)
+    const code = await store.newPairCode(chatId)
+    const existing = await store.deviceByChat(chatId)
     return [
       `Pairing code: ${code}`,
       `Enter it on the PIN Wheel phone screen within ${PAIR_CODE_TTL_MS / 60_000} minutes.`,
@@ -40,7 +40,7 @@ export async function handleMessage(deps: BotDeps, chatId: number, text: string)
   }
   if (cmd === '/help') return HELP
 
-  const device = store.deviceByChat(chatId)
+  const device = await store.deviceByChat(chatId)
   if (cmd === '/balance') {
     if (!device) return 'Not paired yet. Send /start.'
     const bal = await deps.getBalance(device.address)
@@ -48,7 +48,7 @@ export async function handleMessage(deps: BotDeps, chatId: number, text: string)
   }
   if (cmd === '/cancel') {
     if (!device) return 'Not paired yet. Send /start.'
-    const open = store.cancelOpen(device.id)
+    const open = await store.cancelOpen(device.id)
     return open.length ? `Cancelled: ${describe(open[0].intent)}` : 'Nothing to cancel.'
   }
 
@@ -74,7 +74,7 @@ export async function handleMessage(deps: BotDeps, chatId: number, text: string)
   }
   if (address === device.address) return 'That is your own wallet.'
 
-  const { intent, replaced } = store.createIntent(device, {
+  const { intent, replaced } = await store.createIntent(device, {
     name,
     address,
     amountNano: parsed.amountNano.toString(),
