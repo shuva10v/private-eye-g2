@@ -18,6 +18,9 @@ Neither function can read the other's table or secret. The bot never sees PIN tr
 export AWS_REGION=us-east-1        # and AWS_PROFILE=... if needed
 ```
 
+The secrets and the stack must be in the **same region**. `sam deploy --guided` defaults to your
+CLI profile's region, not `AWS_REGION`, so pass `--region` explicitly (as below).
+
 ## 1. Secrets (once)
 
 ```sh
@@ -37,14 +40,15 @@ overwrites them), and writes `/pinwheel/telegram-bot-token` from `server/.env`. 
 ```sh
 npm run build:lambda
 cd infra
-sam deploy --guided --stack-name pinwheel-testnet --capabilities CAPABILITY_IAM --resolve-s3
+sam deploy --guided --region us-east-1 --stack-name pinwheel-testnet --capabilities CAPABILITY_IAM --resolve-s3
+# answer y to the two "Function Url has no authentication" questions (see below)
 # later deploys: npm run build:lambda && (cd infra && sam deploy)
 ```
 
 Outputs: `BotUrl`, `GuardUrl`.
 
 ```sh
-aws cloudformation describe-stacks --stack-name pinwheel-testnet --query "Stacks[0].Outputs" --output table
+aws cloudformation describe-stacks --region us-east-1 --stack-name pinwheel-testnet --query "Stacks[0].Outputs" --output table
 ```
 
 ## 3. Smoke test
@@ -96,7 +100,7 @@ invocations per hour), well inside the Lambda and DynamoDB free tiers.
 ## Tear down
 
 ```sh
-sam delete --stack-name pinwheel-testnet
-aws ssm delete-parameters --names /pinwheel/oprf-master-seed /pinwheel/telegram-webhook-secret /pinwheel/telegram-bot-token
+sam delete --region us-east-1 --stack-name pinwheel-testnet
+aws ssm delete-parameters --region us-east-1 --names /pinwheel/oprf-master-seed /pinwheel/telegram-webhook-secret /pinwheel/telegram-bot-token
 sh infra/delete-webhook.sh
 ```

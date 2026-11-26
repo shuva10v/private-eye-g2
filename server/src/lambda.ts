@@ -30,7 +30,15 @@ async function init() {
 }
 
 export async function handler(event: any) {
-  handle ??= await init()
+  if (!handle) {
+    try {
+      handle = await init()
+    } catch (e) {
+      // Usually: an SSM parameter is missing in this region (run infra/setup-secrets.sh there).
+      console.error(JSON.stringify({ init: 'failed', error: (e as Error).name, region: process.env.AWS_REGION }))
+      return { statusCode: 503, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ error: 'bot not configured' }) }
+    }
+  }
   const headers: Record<string, string | undefined> = {}
   for (const [k, v] of Object.entries(event.headers ?? {})) headers[k.toLowerCase()] = v as string
   const body = event.isBase64Encoded ? Buffer.from(event.body ?? '', 'base64').toString('utf8') : (event.body ?? '')
