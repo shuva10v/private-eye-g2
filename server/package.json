@@ -7,5 +7,9 @@
   },
   "dependencies": {
     "@pinwheel/shared": "*"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1178.0",
+    "@aws-sdk/client-ssm": "^3.1178.0"
   }
 }

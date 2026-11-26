@@ -42,7 +42,8 @@ describe('signAndSend', () => {
     const { signAndSend } = await import('../src/pay')
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const kv = memoryKV()
-    const { enrolment } = await enrol(kv, [2, 5, 8, 0])
+    const { inProcessGuard } = await import('./fake-guard')
+    const { enrolment } = await enrol(kv, inProcessGuard().api, [2, 5, 8, 0])
     const wrong = keyPairFromSeed(Buffer.alloc(32, 1))
     const p = {
       intent: { ...good, id: 'x' }, label: 'test', to: Address.parse(good.address), amountNano: 1n, amountText: '0.000000001',

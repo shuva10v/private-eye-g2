@@ -62,8 +62,10 @@ export function memoryKV(): KV {
 
 /** What we keep after enrolment. Never the PIN, the seed or the private key. */
 export interface Enrolment {
-  v: 1
+  v: 3
   kdf: { version: number; memoryKiB: number; iterations: number; parallelism: number }
+  walletId: string // hex, 16 bytes: identifies the wallet at the PIN guard
+  guardPub: string // hex: the guard's VOPRF public key for this wallet, pinned at enrolment
   phoneSecret: string // base64, 32 bytes
   publicKey: string // hex, 32 bytes
   address: string // testnet, non-bounceable
@@ -71,13 +73,13 @@ export interface Enrolment {
 }
 
 // Includes the KDF version: a wallet made with other KDF settings is a different wallet.
-const KEY = 'pinwheel.enrolment.kdf2'
+const KEY = 'pinwheel.enrolment.kdf3'
 
 export async function loadEnrolment(kv: KV): Promise<Enrolment | null> {
   const raw = await kv.get(KEY)
   if (!raw) return null
   const e = JSON.parse(raw) as Enrolment
-  if (e.v !== 1 || !e.phoneSecret || !e.publicKey || !e.address) throw new Error('corrupt enrolment record')
+  if (e.v !== 3 || !e.walletId || !e.guardPub || !e.phoneSecret || !e.publicKey || !e.address) throw new Error('corrupt enrolment record')
   return e
 }
 

@@ -6,6 +6,7 @@ dist/
 *.log
 .DS_Store
 server/data/
+guard/data/
 recordings/
 *.png
 !docs/*.png

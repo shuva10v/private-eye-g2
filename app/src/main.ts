@@ -12,12 +12,14 @@ import { assertTestnet, explorerTx, waitForTransaction } from './ton'
 import type { Gesture } from './input'
 import type { Intent } from '@pinwheel/shared'
 import { Api, type Outcome } from './api'
+import { GuardLocked, GuardUnavailable, httpGuard } from './guard'
 
 const phone = mountPhone()
 const glasses = await connectGlasses('PIN Wheel\n\nStarting...')
 const kv = mirrorKV(bridgeKV(glasses.bridge), webKV())
 const lockout = new Lockout(kv)
 const api = new Api(kv)
+const guard = httpGuard()
 await api.load()
 
 // ---- screens ---------------------------------------------------------------
@@ -139,8 +141,10 @@ function setup() {
       busy('Creating your wallet...')
       phone.status('Deriving key...')
       try {
-        const { enrolment: e, ms } = await enrol(kv, first)
+        const { enrolment: e, ms } = await enrol(kv, guard, first)
         enrolment = e
+        // A new wallet: the old pairing refers to the old address, so pair again.
+        if (api.paired) await api.unpair()
         console.log(`[pinwheel] enrolled; key derivation took ${ms} ms`)
         console.log(`[pinwheel] wallet ${e.address}`)
         phone.status(`Wallet created. Key derivation took ${ms} ms.`)
@@ -218,14 +222,24 @@ async function pay(intent: Intent) {
     await busy('Checking PIN...')
     let r: Awaited<ReturnType<typeof unlock>>
     try {
-      r = await unlock(e, digits)
+      r = await unlock(e, guard, digits)
     } catch (err) {
+      if (err instanceof GuardLocked) {
+        const min = Math.ceil(err.retryAfterMs / 60_000)
+        void api.lockout(min)
+        return finish({ status: 'failed', reason: 'PIN guard locked' }, `PIN entry locked by the\nPIN guard for ${min} min.`, `The PIN guard locked PIN entry for ${min} min.`)
+      }
+      if (err instanceof GuardUnavailable)
+        return finish({ status: 'failed', reason: 'PIN guard unavailable' }, `Cannot check the PIN:\n${err.message.slice(0, 60)}`, err.message)
       return finish({ status: 'failed', reason: 'wallet cannot be unlocked' }, 'Cannot unlock this wallet.\nSee your phone.', (err as Error).message)
     } finally {
       digits.fill(0)
     }
     if (!r.ok) {
-      const { left, lockedMs } = await lockout.fail()
+      const local = await lockout.fail()
+      // The guard's budget is the one that holds against a copied phone; show the tighter one.
+      const left = Math.min(local.left, r.attemptsLeft)
+      const lockedMs = local.lockedMs || (r.attemptsLeft === 0 ? 3_600_000 : 0)
       console.log(`[pinwheel] wrong PIN; ${left} attempts left`)
       if (lockedMs) {
         stage = 'done'

@@ -5,19 +5,22 @@
   "workspaces": [
     "shared",
     "app",
-    "server"
+    "server",
+    "guard"
   ],
   "scripts": {
     "dev": "npm run dev -w app",
     "server": "npm run dev -w server",
     "simulate": "node node_modules/@evenrealities/evenhub-simulator/bin/index.js --automation-port 9899 http://localhost:5174",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p app && tsc --noEmit -p server && tsc --noEmit -p shared"
+    "typecheck": "tsc --noEmit -p app && tsc --noEmit -p server && tsc --noEmit -p shared && tsc --noEmit -p guard",
+    "guard": "npm run dev -w guard"
   },
   "devDependencies": {
     "@evenrealities/evenhub-cli": "^0.2.0",
     "@evenrealities/evenhub-simulator": "^0.9.5",
     "@types/node": "^20.19.43",
+    "esbuild": "^0.25.12",
     "pngjs": "^7.0.0",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",

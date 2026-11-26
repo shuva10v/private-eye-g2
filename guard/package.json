@@ -1,0 +1,16 @@
+{
+  "name": "@pinwheel/guard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/local.ts"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1178.0",
+    "@aws-sdk/client-ssm": "^3.1178.0"
+  },
+  "dependencies": {
+    "@noble/curves": "2.4.0",
+    "@pinwheel/shared": "*"
+  }
+}
