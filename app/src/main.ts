@@ -162,6 +162,7 @@ async function pay(intent: Intent) {
   let stage: 'review' | 'committed' | 'done' = 'review'
   const finish = (o: Outcome | null, screen: string, status: string) => {
     stage = 'done'
+    active = null
     if (o) void api.report(intent.id, o)
     phone.status(status)
     idle(`${screen}\n\nTap to continue.`, home)
@@ -172,6 +173,7 @@ async function pay(intent: Intent) {
       if (stage !== 'review') return
       if (mode.m === 'wheel') mode.wheel.cancel()
       stage = 'done'
+      active = null
       phone.status(why.replace(/\n/g, ' '))
       idle(`${why}\n\nTap to continue.`, home)
     },
@@ -227,6 +229,7 @@ async function pay(intent: Intent) {
       console.log(`[pinwheel] wrong PIN; ${left} attempts left`)
       if (lockedMs) {
         stage = 'done'
+        active = null
         void api.lockout(lockedMs / 60_000) // the server cancels the request and warns the user
         phone.status(`Too many wrong PINs. Locked for ${lockedMs / 60_000} min. Request cancelled.`)
         return idle(`Wrong PIN.\nToo many wrong PINs:\nlocked for ${lockedMs / 60_000} min.\n\nRequest cancelled. Tap to continue.`, home)
@@ -245,6 +248,7 @@ async function pay(intent: Intent) {
     if (!(await api.isOpen(intent.id).catch(() => false))) {
       wipe(r.keyPair)
       stage = 'done'
+      active = null
       phone.status('Request was cancelled or expired. Nothing was sent.')
       return idle('Request cancelled\nor expired.\nNothing was sent.\n\nTap to continue.', home)
     }

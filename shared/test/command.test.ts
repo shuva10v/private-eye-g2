@@ -25,6 +25,11 @@ describe('parseSend', () => {
     for (const bad of ['send', 'send 1 gram', 'send abc gram to vova.ton', 'send 1 gram to vova', 'send 1 gram to vova.com', 'send -1 gram to vova.ton', 'send 1 btc to vova.ton'])
       expect(() => parseSend(bad), bad).toThrow()
   })
+  it('ignores trailing punctuation after the recipient', () => {
+    expect(parseSend('send 0.05 gram to g2-glasses-demo.ton.')!.target).toEqual({ kind: 'dns', name: 'g2-glasses-demo.ton' })
+    expect(parseSend('send 1 gram to vova.ton!')!.target).toEqual({ kind: 'dns', name: 'vova.ton' })
+    expect(parseSend('send 1 gram to 0QD9IzZvb59a4-luDvzMpIeg4hwwIPevM3fcnykNbmyREx7z.')!.target.kind).toBe('address')
+  })
   it('parseTarget strips @ and rejects junk', () => {
     expect(parseTarget('@vova.ton')).toEqual({ kind: 'dns', name: 'vova.ton' })
     expect(() => parseTarget('EQ-not-an-address')).toThrow()

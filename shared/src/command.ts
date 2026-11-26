@@ -12,7 +12,8 @@ export interface SendCommand {
 
 /** A TON DNS name we try to resolve: something.ton or something.t.me (lower-cased). */
 export function parseTarget(raw: string): Target {
-  const t = raw.trim().replace(/^@/, '')
+  // Tolerate chat habits: a leading @ and trailing punctuation ("send 1 gram to vova.ton.").
+  const t = raw.trim().replace(/^@/, '').replace(/[.,!?;:]+$/, '')
   const lower = t.toLowerCase()
   if (/^([a-z0-9-]{1,63}\.)+(ton|t\.me)$/.test(lower)) return { kind: 'dns', name: lower }
   try {
