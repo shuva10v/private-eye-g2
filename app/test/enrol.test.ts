@@ -98,3 +98,15 @@ describe('mirrorKV', () => {
     await expect(mirrorKV(broken).set('k', 'v')).rejects.toThrow()
   })
 })
+
+describe('guard record loss', () => {
+  it('a correct PIN re-binds the wallet key if the guard lost its record', async () => {
+    const g = inProcessGuard()
+    const { enrolment } = await enrol(memoryKV(), g.api, [...PIN])
+    // Simulate a lost record: a fresh guard with the same master seed (same OPRF key), empty table.
+    const fresh = inProcessGuard()
+    const r = await unlock(enrolment, fresh.api, [...PIN])
+    expect(r.ok && r.confirmed).toBe(true)
+    expect(fresh.store.dump()[0].walletPub).toBe(enrolment.publicKey)
+  })
+})

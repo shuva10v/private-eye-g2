@@ -1,0 +1,142 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  PIN Wheel (TON testnet only). Two Lambdas with separate privileges:
+  "guard" holds the OPRF master seed and the PIN attempt counters;
+  "bot" is the Telegram webhook and the glasses app API. The bot cannot read the guard's
+  secret or table. Secrets live in SSM Parameter Store (SecureString), created by
+  infra/setup-secrets.sh before the first deploy (CloudFormation cannot create SecureStrings).
+
+Parameters:
+  TelegramBotTokenParam:
+    Type: String
+    Default: /pinwheel/telegram-bot-token
+  TelegramWebhookSecretParam:
+    Type: String
+    Default: /pinwheel/telegram-webhook-secret
+  OprfMasterSeedParam:
+    Type: String
+    Default: /pinwheel/oprf-master-seed
+  TonApiUrl:
+    Type: String
+    Default: https://testnet.tonapi.io
+    AllowedValues: [https://testnet.tonapi.io] # testnet only; the code refuses anything else too
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [arm64]
+    Handler: index.handler
+    Environment:
+      Variables:
+        NODE_OPTIONS: --enable-source-maps
+
+Resources:
+  # ---------------------------------------------------------------- guard
+  GuardTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: walletId, AttributeType: S }]
+      KeySchema: [{ AttributeName: walletId, KeyType: HASH }]
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+      SSESpecification: { SSEEnabled: true }
+
+  GuardFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: PIN guard - VOPRF evaluation with an attempt budget (never sees PINs)
+      CodeUri: build/guard/
+      MemorySize: 512
+      Timeout: 10
+      Environment:
+        Variables:
+          GUARD_TABLE: !Ref GuardTable
+          OPRF_MASTER_SEED_PARAM: !Ref OprfMasterSeedParam
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt GuardTable.Arn
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${OprfMasterSeedParam}
+            - Effect: Allow
+              Action: kms:Decrypt
+              Resource: '*'
+              Condition:
+                StringEquals: { kms:ViaService: !Sub 'ssm.${AWS::Region}.amazonaws.com' }
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins: ['*']
+          AllowMethods: [POST]
+          AllowHeaders: [content-type]
+          MaxAge: 3600
+
+  GuardLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${GuardFunction}
+      RetentionInDays: 14
+
+  # ---------------------------------------------------------------- bot
+  BotTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: pk, AttributeType: S }]
+      KeySchema: [{ AttributeName: pk, KeyType: HASH }]
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true }
+      SSESpecification: { SSEEnabled: true }
+
+  BotFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Telegram webhook + glasses app API (pairing, intents, results)
+      CodeUri: build/bot/
+      MemorySize: 256
+      Timeout: 30 # verifying a reported transfer on chain can take a few retries
+      Environment:
+        Variables:
+          BOT_TABLE: !Ref BotTable
+          TELEGRAM_BOT_TOKEN_PARAM: !Ref TelegramBotTokenParam
+          TELEGRAM_WEBHOOK_SECRET_PARAM: !Ref TelegramWebhookSecretParam
+          TONAPI_URL: !Ref TonApiUrl
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:DeleteItem]
+              Resource: !GetAtt BotTable.Arn
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource:
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${TelegramBotTokenParam}
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${TelegramWebhookSecretParam}
+            - Effect: Allow
+              Action: kms:Decrypt
+              Resource: '*'
+              Condition:
+                StringEquals: { kms:ViaService: !Sub 'ssm.${AWS::Region}.amazonaws.com' }
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins: ['*']
+          AllowMethods: [GET, POST]
+          AllowHeaders: [content-type, authorization]
+          MaxAge: 3600
+
+  BotLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${BotFunction}
+      RetentionInDays: 14
+
+Outputs:
+  BotUrl:
+    Description: Bot Function URL (Telegram webhook at /telegram, app API at /api/*)
+    Value: !GetAtt BotFunctionUrl.FunctionUrl
+  GuardUrl:
+    Description: Guard Function URL (app calls /guard/*)
+    Value: !GetAtt GuardFunctionUrl.FunctionUrl

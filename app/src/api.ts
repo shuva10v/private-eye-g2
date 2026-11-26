@@ -1,4 +1,5 @@
-// Client for the bot server. Same origin: /api is proxied by Vite in development.
+// Client for the bot server. Development: same-origin /api, proxied by Vite.
+// Deployed: VITE_API_URL = <bot Function URL>/api (see infra/configure-app.mjs).
 // Sends only: pairing code, wallet address + public key, intent outcomes, lockout notices.
 // Never the PIN, digits, wheel positions, gestures, phone secret or any private key.
 import { isIntent, type Intent } from '@pinwheel/shared'
@@ -10,7 +11,7 @@ export type Outcome = { status: 'sent'; txHash: string } | { status: 'failed' | 
 
 export class Api {
   private token: string | null = null
-  constructor(private kv: KV, private base = '/api') {}
+  constructor(private kv: KV, private base: string = import.meta.env?.VITE_API_URL || '/api') {}
 
   async load(): Promise<boolean> {
     this.token = (await this.kv.get(TOKEN_KEY)) || null

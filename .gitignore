@@ -10,3 +10,6 @@ guard/data/
 recordings/
 *.png
 !docs/*.png
+infra/build/
+infra/.aws-sam/
+infra/samconfig.toml

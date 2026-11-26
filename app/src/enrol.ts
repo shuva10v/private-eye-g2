@@ -77,7 +77,14 @@ export async function unlock(e: Enrolment, guard: GuardApi, digits: number[]) {
     // the PIN is right; the guard's counter just stays where it is.
     const confirmed = await guard
       .confirm(e.walletId, epoch, signHex(confirmMessage(e.walletId, epoch), kp.secretKey))
-      .then(() => true, () => false)
+      .then(
+        () => true,
+        // If the guard lost this wallet's record, bind the key again (proves possession).
+        err =>
+          /not enrolled/.test((err as Error).message)
+            ? guard.enrol(e.walletId, e.publicKey, signHex(enrolMessage(e.walletId, e.publicKey), kp.secretKey)).then(() => true, () => false)
+            : false,
+      )
     return { ok: true as const, keyPair: kp, ms, confirmed }
   } finally {
     secret.fill(0)
