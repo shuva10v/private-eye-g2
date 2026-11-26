@@ -1,0 +1,16 @@
+{
+  "name": "@pinwheel/app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "pack": "vite build && evenhub pack app.json dist"
+  },
+  "dependencies": {
+    "@evenrealities/even_hub_sdk": "^0.0.16"
+  },
+  "devDependencies": {
+    "vite": "^5.4.21"
+  }
+}
