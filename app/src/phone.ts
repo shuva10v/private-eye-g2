@@ -3,6 +3,7 @@
 export interface PhoneView {
   status(text: string): void
   wallet(address: string | null, note?: string): void
+  result(text: string, link?: string): void
   onReset(fn: () => void): void
 }
 
@@ -13,6 +14,7 @@ export function mountPhone(): PhoneView {
       <h1 style="font-size:18px;margin:0 0 4px">PIN Wheel</h1>
       <div style="color:#999;font-size:13px;margin-bottom:16px">TON testnet only. PIN entry happens on the glasses.</div>
       <div id="status" style="color:#3CFA44;margin-bottom:16px">Starting...</div>
+      <div id="result" style="margin-bottom:16px;word-break:break-all"></div>
       <section id="wallet" hidden>
         <div style="font-size:13px;color:#999">Your testnet wallet</div>
         <code id="addr" style="display:block;word-break:break-all;background:#262626;padding:10px;border-radius:6px;margin:4px 0;user-select:all"></code>
@@ -28,6 +30,19 @@ export function mountPhone(): PhoneView {
       $('wallet').hidden = !address
       $('addr').textContent = address ?? ''
       $('note').textContent = note
+    },
+    result(text, link) {
+      const el = $('result')
+      el.textContent = text
+      if (link) {
+        const a = document.createElement('a')
+        a.href = link
+        a.target = '_blank'
+        a.rel = 'noopener'
+        a.textContent = ' View on testnet explorer'
+        a.style.color = '#7fb7ff'
+        el.append(a)
+      }
     },
     onReset(fn) {
       const b = $<HTMLButtonElement>('reset')

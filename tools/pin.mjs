@@ -39,6 +39,21 @@ function dist(a, b) {
   }
   return best
 }
+function lit(png, x0, x1, y0, y1) {
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (png.data[(y * png.width + x) * 4 + 3] > 100) return true
+  return false
+}
+/** All five wheel rows show a digit in the centre column and nothing at the left edge. */
+function wheelVisible(png) {
+  return ROWS.every(y => lit(png, X0, X0 + W, y, y + H) && !lit(png, 0, 200, y, y + H))
+}
+/** The first progress dot (PIN line, y~206) is filled: entry already under way. */
+function progressStarted(png) {
+  let n = 0
+  for (let y = 208; y < 222; y++) for (let x = 54; x < 68; x++) n += png.data[(y * png.width + x) * 4 + 3] > 100 ? 1 : 0
+  return n > 120
+}
+
 function recognise(png, tpl) {
   const c = crop(png, ROWS[2])
   if (!c.some(Boolean)) throw new Error('no wheel on screen')
@@ -63,6 +78,12 @@ if (cmd === 'calibrate') {
   const tpl = JSON.parse(readFileSync(TPL, 'utf8'))
   if (cmd === 'read') console.log(recognise(await shot(), tpl))
   else if (cmd === 'enter') {
+    // Wait (up to 20 s) for a fresh wheel: the app may still be talking to the network.
+    for (let i = 0; ; i++) {
+      const png = await shot()
+      if (wheelVisible(png) && !progressStarted(png)) break
+      if (i > 40) throw new Error('no wheel on screen')
+    }
     for (const ch of arg) {
       const target = Number(ch)
       let cur = recognise(await shot(), tpl)
