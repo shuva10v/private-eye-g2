@@ -46,10 +46,13 @@ export async function deriveSeed(digits: readonly number[], phoneSecret: Uint8Ar
 
 export async function deriveKeyPair(digits: readonly number[], phoneSecret: Uint8Array): Promise<KeyPair> {
   const seed = await deriveSeed(digits, phoneSecret)
+  // Buffer.from(Uint8Array) copies; keep a handle on the copy so it can be wiped too.
+  const seedBuf = Buffer.from(seed)
   try {
-    return keyPairFromSeed(Buffer.from(seed))
+    return keyPairFromSeed(seedBuf)
   } finally {
     seed.fill(0)
+    seedBuf.fill(0)
   }
 }
 
