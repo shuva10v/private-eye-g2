@@ -1,6 +1,7 @@
 // Transport-independent request handling: used by the local Node server and by Lambda.
 // Routes: /api/* for the glasses app (device token auth), /telegram for the bot webhook.
 import { Address } from '@ton/core'
+import { PAIR_CODE_DIGITS } from '@pinwheel/shared'
 import { handleMessage, lockoutText, resultText, type BotDeps } from './bot'
 import type { Device, Store } from './store'
 
@@ -26,7 +27,7 @@ export interface RouteDeps extends BotDeps {
 }
 
 const MAX_BODY = 8192
-const PAIR_FAILS_PER_MIN = 10
+const CODE_RE = new RegExp(`^\\d{${PAIR_CODE_DIGITS}}$`)
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -37,7 +38,6 @@ class HttpError extends Error {
 export function createRouter(deps: RouteDeps) {
   const { store } = deps
   const log = deps.log ?? (() => {})
-  let pairFails: number[] = [] // per process; on Lambda per warm container
 
   const json = (req: Req): any => {
     if (req.body.length > MAX_BODY) throw new HttpError(413, 'body too large')
@@ -74,11 +74,9 @@ export function createRouter(deps: RouteDeps) {
     if (method === 'POST' && path === '/telegram') return telegram(req)
 
     if (method === 'POST' && path === '/api/pair') {
-      const now = Date.now()
-      pairFails = pairFails.filter(t => t > now - 60_000)
-      if (pairFails.length >= PAIR_FAILS_PER_MIN) throw new HttpError(429, 'too many attempts, wait a minute')
+      if (!(await store.pairAttemptAllowed())) throw new HttpError(429, 'too many attempts, wait a minute')
       const { code, address, publicKey } = json(req)
-      if (typeof code !== 'string' || !/^\d{6}$/.test(code)) throw new HttpError(400, 'code must be 6 digits')
+      if (typeof code !== 'string' || !CODE_RE.test(code)) throw new HttpError(400, `code must be ${PAIR_CODE_DIGITS} digits`)
       if (typeof publicKey !== 'string' || !/^[0-9a-f]{64}$/.test(publicKey)) throw new HttpError(400, 'bad public key')
       let raw: string
       try {
@@ -88,7 +86,7 @@ export function createRouter(deps: RouteDeps) {
       }
       const r = await store.pair(code, raw, publicKey)
       if (!r) {
-        pairFails.push(now)
+        await store.recordPairFailure()
         throw new HttpError(403, 'wrong or expired code')
       }
       log(`paired device ${r.device.id}`)

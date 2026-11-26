@@ -19,9 +19,9 @@ function setup(names: Record<string, string> = { 'vova.ton': VOVA }) {
 }
 
 describe('bot', () => {
-  it('/start gives a 6-digit pairing code', async () => {
+  it('/start gives a 8-digit pairing code', async () => {
     const { deps } = setup()
-    expect(await handleMessage(deps, 1, '/start')).toMatch(/Pairing code: \d{6}/)
+    expect(await handleMessage(deps, 1, '/start')).toMatch(/Pairing code: \d{8}/)
   })
   it('send before pairing asks to pair', async () => {
     const { deps } = setup()

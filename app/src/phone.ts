@@ -1,3 +1,5 @@
+import { PAIR_CODE_DIGITS } from '@pinwheel/shared'
+
 // The phone-side screen (the WebView inside the Even app). Shows status and the wallet
 // address. It never shows or accepts the PIN: PIN entry happens only on the glasses.
 export interface PhoneView {
@@ -21,8 +23,8 @@ export function mountPhone(): PhoneView {
       <section id="pair" hidden style="margin-bottom:20px;padding:12px;background:#222;border-radius:8px">
         <div id="pair-off">
           <div style="margin-bottom:6px">Pair with Telegram: send <b>/start</b> to <b>@g2_secure_bot</b>, then enter the code.</div>
-          <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code"
-            style="font-size:18px;letter-spacing:3px;width:9em;padding:6px;border-radius:6px;border:1px solid #444;background:#111;color:#eee">
+          <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="8-digit code"
+            style="font-size:18px;letter-spacing:3px;width:11em;padding:6px;border-radius:6px;border:1px solid #444;background:#111;color:#eee">
           <button id="pair-btn" style="padding:7px 12px;border-radius:6px">Pair</button>
           <div id="pair-err" style="color:#f0a0a0;font-size:13px;margin-top:6px"></div>
         </div>
@@ -68,8 +70,8 @@ export function mountPhone(): PhoneView {
       const input = $<HTMLInputElement>('code')
       const go = () => {
         const code = input.value.replace(/\D/g, '')
-        if (code.length === 6) fn(code)
-        else $('pair-err').textContent = 'Enter the 6-digit code from the bot.'
+        if (code.length === PAIR_CODE_DIGITS) fn(code)
+        else $('pair-err').textContent = `Enter the ${PAIR_CODE_DIGITS}-digit code from the bot.`
       }
       $('pair-btn').onclick = go
       input.onkeydown = e => void (e.key === 'Enter' && go())

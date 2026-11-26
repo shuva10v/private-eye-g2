@@ -17,7 +17,7 @@ describe('pairing', () => {
   it('a code pairs once, then is gone', async () => {
     const { s } = mk()
     const code = await s.newPairCode(42)
-    expect(code).toMatch(/^\d{6}$/)
+    expect(code).toMatch(/^\d{8}$/)
     const r = (await s.pair(code, ADDR, PK))!
     expect((await s.deviceByToken(r.token))!.chatId).toBe(42)
     expect(await s.pair(code, ADDR, PK)).toBeNull()

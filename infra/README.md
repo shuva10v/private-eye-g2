@@ -53,8 +53,8 @@ aws cloudformation describe-stacks --stack-name pinwheel-testnet --query "Stacks
 npx tsx infra/smoke.mjs <BotUrl> <GuardUrl>
 ```
 
-Checks the OPRF round trip, enrolment, confirm, that 12 parallel guesses yield exactly 5
-evaluations followed by a ~1 h lock, auth on the bot API, the webhook secret check, and CORS.
+Checks the OPRF round trip, enrolment, confirm, that a burst plus sequential guesses yield
+exactly 5 evaluations followed by a ~1 h lock, auth on the bot API, the webhook secret check, and CORS.
 Uses throwaway wallet ids; no Telegram messages, no funds.
 
 ## 4. Telegram webhook
@@ -74,6 +74,19 @@ npm run dev                                        # restart Vite
 
 Then in the app: pair again (`/start` in Telegram). With a fresh seed, also "Reset wallet" and enrol again.
 To go back to local development, delete `app/.env.local` and restart Vite.
+
+## Abuse and cost limits
+
+- Both Function URLs are public (a WebView app cannot hold AWS credentials). Security does not
+  rely on who calls: the guard only sees blinded points, enforces a per-wallet budget atomically,
+  and needs wallet signatures for enrol/confirm; the bot needs a device token or the webhook secret.
+- `GuardReservedConcurrency` (default 10) caps concurrent guard invocations, and with them the
+  cost of a flood. Set it to 0 if the deploy fails with "ReservedConcurrentExecutions ... below
+  its minimum value" (accounts with a total concurrency limit of 10):
+  `aws lambda get-account-settings --query AccountLimit.ConcurrentExecutions`
+- Wrong pairing codes are limited to 30 per minute for the whole service (counted in DynamoDB,
+  so it holds across Lambda containers). Codes are 8 digits and live 10 minutes.
+- Recommended: an AWS Budgets alert (e.g. $5/month) on the account. Not part of the stack.
 
 ## Cost
 

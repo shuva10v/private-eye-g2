@@ -46,15 +46,30 @@ async function pair(chatId = 5) {
 
 describe('API', () => {
   it('pairs with a valid code and notifies the chat; rejects a wrong code', async () => {
-    expect((await call('/api/pair', { body: { code: '000000', address: OWN, publicKey: PK } })).status).toBe(403)
+    expect((await call('/api/pair', { body: { code: '00000000', address: OWN, publicKey: PK } })).status).toBe(403)
     await pair()
     expect(sent.at(-1)!.text).toMatch(/Glasses paired/)
   })
 
   it('rate-limits wrong pairing codes', async () => {
     let last = 0
-    for (let i = 0; i < 12; i++) last = (await call('/api/pair', { body: { code: '000000', address: OWN, publicKey: PK } })).status
+    for (let i = 0; i < 31; i++) last = (await call('/api/pair', { body: { code: '00000000', address: OWN, publicKey: PK } })).status
     expect(last).toBe(429)
+  })
+
+  it('the wrong-code limit is shared by all containers (it lives in the store)', async () => {
+    const deps = { store, notify: async () => {}, verifyTransfer: async () => true, explorerTx: (h: string) => h, friendly: (r: string) => r, resolveName: async () => null, getBalance: async () => 0n }
+    const containers = Array.from({ length: 4 }, () => createRouter(deps))
+    const statuses: number[] = []
+    for (let i = 0; i < 40; i++)
+      statuses.push((await containers[i % 4]({ method: 'POST', path: '/api/pair', headers: {}, body: JSON.stringify({ code: '00000000', address: OWN, publicKey: PK }) })).status)
+    expect(statuses.filter(s => s === 403)).toHaveLength(30)
+    expect(statuses.at(-1)).toBe(429)
+  })
+
+  it('a correct code still pairs while under the limit, and only 8-digit codes are accepted', async () => {
+    expect((await call('/api/pair', { body: { code: '123456', address: OWN, publicKey: PK } })).status).toBe(400)
+    await pair()
   })
 
   it('requires the device token', async () => {
@@ -121,7 +136,7 @@ describe('Telegram webhook', () => {
     const r = await call('/telegram', { body: update('/start'), headers: { 'x-telegram-bot-api-secret-token': SECRET } })
     expect(r.status).toBe(200)
     expect(sent.at(-1)!.chatId).toBe(77)
-    expect(sent.at(-1)!.text).toMatch(/Pairing code: \d{6}/)
+    expect(sent.at(-1)!.text).toMatch(/Pairing code: \d{8}/)
   })
 
   it('ignores group messages and non-text updates, still answering 200', async () => {

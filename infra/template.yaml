@@ -17,10 +17,21 @@ Parameters:
   OprfMasterSeedParam:
     Type: String
     Default: /pinwheel/oprf-master-seed
+  GuardReservedConcurrency:
+    Type: Number
+    Default: 10
+    MinValue: 0
+    Description: >
+      Max concurrent guard invocations. Caps cost if someone floods the public URL; real use is a
+      few calls per payment. 0 = no reservation (needed if the account's total concurrency limit is
+      too low to reserve any: check with aws lambda get-account-settings).
   TonApiUrl:
     Type: String
     Default: https://testnet.tonapi.io
     AllowedValues: [https://testnet.tonapi.io] # testnet only; the code refuses anything else too
+
+Conditions:
+  ReserveGuardConcurrency: !Not [!Equals [!Ref GuardReservedConcurrency, 0]]
 
 Globals:
   Function:
@@ -50,6 +61,7 @@ Resources:
       CodeUri: build/guard/
       MemorySize: 512
       Timeout: 10
+      ReservedConcurrentExecutions: !If [ReserveGuardConcurrency, !Ref GuardReservedConcurrency, !Ref AWS::NoValue]
       Environment:
         Variables:
           GUARD_TABLE: !Ref GuardTable

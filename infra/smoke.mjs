@@ -42,10 +42,19 @@ check((await attempt(W1, pub1, [9, 9, 9, 9])).body?.attemptsLeft === 4, 'budget 
 // --- guard: budget and lock under parallel requests
 const W2 = hex(randomBytes(16))
 const pub2 = (await post('/guard/pubkey', { walletId: W2 })).body.publicKey
+// A burst first (some may be throttled by the reserved concurrency: Lambda's own 429),
+// then one at a time until the guard says 423. Exactly 5 must have been evaluated in total.
 const rs = await Promise.all(Array.from({ length: 12 }, (_, i) => attempt(W2, pub2, [0, 0, 1, i % 10])))
-check(rs.filter(r => r.status === 200).length === 5, `12 parallel guesses -> exactly 5 evaluated (got ${rs.filter(r => r.status === 200).length})`)
-const locked = await attempt(W2, pub2, [0, 0, 0, 0])
-check(locked.status === 423 && locked.body.retryAfterMs > 3_500_000, 'then locked for about 1 hour (423)')
+let evaluated = rs.filter(r => r.status === 200).length
+console.log(`      burst: ${evaluated} evaluated, ${rs.filter(r => r.status === 423).length} locked, ${rs.filter(r => r.status === 429).length} throttled`)
+let locked
+for (let i = 0; i < 10; i++) {
+  locked = await attempt(W2, pub2, [0, 0, 2, i])
+  if (locked.status === 200) evaluated++
+  else if (locked.status === 423) break
+}
+check(evaluated === 5, `parallel + sequential guesses -> exactly 5 evaluated (got ${evaluated})`)
+check(locked?.status === 423 && locked.body.retryAfterMs > 3_500_000, 'then locked for about 1 hour (423)')
 
 // --- bot
 const r1 = await fetch(`${bot}/api/intent`)

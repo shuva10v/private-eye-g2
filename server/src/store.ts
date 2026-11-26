@@ -1,14 +1,15 @@
 // Server state: pairing codes, paired devices, intents. Holds no PIN, phone secret,
 // private key or gesture data: the app never sends them.
 //
-// Keys:  code#<6 digits> -> {chatId, expiresAt}          (TTL)
+// Keys:  code#<8 digits> -> {chatId, expiresAt}          (TTL)
+//        pairfails#<min> -> number                         (TTL; global wrong-code counter)
 //        device#<id>     -> Device
 //        token#<sha256>  -> {deviceId}
 //        chat#<chatId>   -> {deviceId}
 //        intent#<id>     -> IntentRecord                  (TTL, 7 days)
 //        open#<deviceId> -> {intentId}                    (the one open intent)
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
-import type { Intent } from '@pinwheel/shared'
+import { PAIR_CODE_DIGITS, PAIR_FAILS_PER_MIN, type Intent } from '@pinwheel/shared'
 import type { CasKV } from './kv'
 
 export const PAIR_CODE_TTL_MS = 10 * 60_000
@@ -60,10 +61,24 @@ export class Store {
 
   async newPairCode(chatId: number): Promise<string> {
     for (;;) {
-      const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
+      const code = String(randomInt(0, 10 ** PAIR_CODE_DIGITS)).padStart(PAIR_CODE_DIGITS, '0')
       if (await this.kv.put(`code#${code}`, { chatId, expiresAt: this.now() + PAIR_CODE_TTL_MS }, null, this.ttl(PAIR_CODE_TTL_MS)))
         return code
     }
+  }
+
+  /**
+   * Wrong pairing codes are counted in storage (not in process memory), so the limit holds
+   * across all Lambda containers. Returns false when the limit for this minute is reached.
+   */
+  async pairAttemptAllowed(): Promise<boolean> {
+    const n = (await this.kv.get<number>(`pairfails#${Math.floor(this.now() / 60_000)}`))?.value ?? 0
+    return n < PAIR_FAILS_PER_MIN
+  }
+
+  async recordPairFailure(): Promise<void> {
+    const minute = Math.floor(this.now() / 60_000)
+    await this.mutate<number>(`pairfails#${minute}`, n => (n ?? 0) + 1, (minute + 2) * 60)
   }
 
   /** Redeem a code (atomic, single use). Returns the device token (shown once) or null. */
