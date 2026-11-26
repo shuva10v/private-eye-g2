@@ -7,6 +7,7 @@ import { testnetWallet, wipe } from './keys'
 import type { KeyPair } from '@ton/crypto'
 import { broadcast, buildTransfer, getAccount, getSeqno } from './ton'
 import { hex, type Enrolment, type KV } from './storage'
+import { RecipientError, toncenterResolve, verifyRecipient, type Resolver } from './dns'
 
 /** Keep this much on top of the amount for fees (a first transfer also deploys the wallet). */
 export const FEE_RESERVE_NANO = 50_000_000n
@@ -65,9 +66,18 @@ export function checkIntent(x: unknown, now = Date.now()): { intent: Intent; to:
 }
 
 /** Everything that needs the network, done before the PIN is asked for. */
-export async function prepare(kv: KV, e: Enrolment, raw: unknown): Promise<Prepared> {
-  const { intent, to, amountNano } = checkIntent(raw)
+export async function prepare(kv: KV, e: Enrolment, raw: unknown, resolve: Resolver = toncenterResolve): Promise<Prepared> {
+  const checked = checkIntent(raw)
+  const { intent, amountNano } = checked
   if (await wasUsed(kv, intent.id)) throw new PayError('Request already used')
+  // Resolve the name ourselves; refuse if the server's address differs.
+  let to: Address
+  try {
+    to = await verifyRecipient(intent.name, intent.address, resolve)
+  } catch (err) {
+    if (err instanceof RecipientError) throw new PayError(err.message)
+    throw err
+  }
   const own = await getAccount(e.address)
   if (own.balance < amountNano + FEE_RESERVE_NANO)
     throw new PayError(`Not enough GRAM (have ${formatGram(own.balance)})`)

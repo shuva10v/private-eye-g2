@@ -7,7 +7,7 @@ import { bridgeKV, mirrorKV, webKV, clearEnrolment, loadEnrolment, type Enrolmen
 import { enrol, unlock } from './enrol'
 import { wipe } from './keys'
 import { Lockout } from './lockout'
-import { PayError, prepare, signAndSend, type Prepared } from './pay'
+import { displayName, PayError, prepare, signAndSend, type Prepared } from './pay'
 import { assertTestnet, explorerTx, waitForTransaction } from './ton'
 import type { Gesture } from './input'
 import type { Intent } from '@pinwheel/shared'
@@ -184,6 +184,14 @@ async function pay(intent: Intent) {
   } catch (err) {
     const msg = err instanceof PayError ? err.message : `Network error: ${(err as Error).message}`
     if (msg === 'Request expired') return finish({ status: 'expired' }, 'Request expired.', msg)
+    if (msg === 'Address mismatch') {
+      console.log('[pinwheel] refused: address mismatch')
+      return finish(
+        { status: 'failed', reason: 'address mismatch: the app resolved the name to a different address' },
+        `ADDRESS MISMATCH\n\n${displayName(intent.name)} resolves to a\ndifferent address than the\nserver sent. Nothing was signed.`,
+        `Refused: the server's address for ${intent.name} does not match what the app resolved. Nothing was signed.`,
+      )
+    }
     return finish({ status: 'failed', reason: msg }, msg.slice(0, 160), msg)
   }
   const what = `Send ${p.amountText} GRAM to ${p.label}`

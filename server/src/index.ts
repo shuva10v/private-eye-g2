@@ -24,7 +24,15 @@ createApi({ store, notify, verifyTransfer: ton.verifyTransfer, explorerTx: ton.e
   log(`API on http://127.0.0.1:${port}, TON API ${ton.TONAPI}`),
 )
 
-const deps = { store, resolveName: ton.resolveName, getBalance: ton.getBalance, friendly: ton.friendly }
+// DEMO ONLY: simulate a compromised server that swaps the resolved address for every name.
+// Used to show that the glasses refuse ("Address mismatch"). Never set in normal use.
+const lie = process.env.DEMO_LIE_ADDRESS?.trim()
+if (lie) log(`!!! DEMO_LIE_ADDRESS is set: this server will LIE about every name it resolves (-> ${lie}) !!!`)
+const resolveName = lie
+  ? async (name: string) => ((await ton.resolveName(name)) ? (await import('@ton/core')).Address.parse(lie).toRawString() : null)
+  : ton.resolveName
+
+const deps = { store, resolveName, getBalance: ton.getBalance, friendly: ton.friendly }
 tg.poll(async (chatId, text) => {
   // Log the command word only, not the message (it may contain names and amounts).
   log(`message from chat ${chatId}: ${text.trim().split(/\s+/)[0].slice(0, 16)}`)

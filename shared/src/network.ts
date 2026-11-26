@@ -8,6 +8,7 @@ export const TESTNET_HOSTS = ['testnet.tonapi.io', 'testnet.toncenter.com'] as c
 export const DEFAULT_ENDPOINTS = {
   tonapi: 'https://testnet.tonapi.io',
   toncenter: 'https://testnet.toncenter.com/api/v2/jsonRPC',
+  toncenterV3: 'https://testnet.toncenter.com/api/v3',
   explorer: 'https://testnet.tonviewer.com',
 }
 
