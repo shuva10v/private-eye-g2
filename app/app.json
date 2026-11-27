@@ -13,7 +13,9 @@
       "whitelist": [
         "http://localhost:8788",
         "https://testnet.tonapi.io",
-        "https://testnet.toncenter.com"
+        "https://testnet.toncenter.com",
+        "https://56jznlmeyi52nl2wel5lpkddym0nmdey.lambda-url.us-east-1.on.aws",
+        "https://mlrn7tbdppnbde6wmixtziduny0nytlh.lambda-url.us-east-1.on.aws"
       ]
     }
   ],
