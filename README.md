@@ -1,10 +1,9 @@
 # Private Eye
 
-**A confirmation factor for smart glasses that cannot be shoulder-surfed and cannot be brute-forced.**
-Proof of concept on Even Realities G2 (simulator) signing real transfers on TON testnet, driven from Telegram.
+**An eyes-only PIN for smart glasses: whoever watches you enter it learns nothing, and whoever copies your phone cannot brute-force it.**
+Proof of concept on Even Realities G2 (simulator) approving TON transfers requested in Telegram.
 
 > Hackathon "Heads Up" (Even Realities × TVM Ventures × Daos Hub), track Crypto & DeFi.
-> **Testnet only.** Nothing here touches mainnet; the code refuses to.
 
 ---
 
@@ -50,7 +49,7 @@ This repository uses it to approve TON transfers requested in Telegram. The fact
                                                         blind(walletId ‖ PIN) ─────────────────────▶ budget left? count it,
                                                                                 ◀── evaluation + proof   evaluate VOPRF
                                                         verify proof, unblind, Argon2id → key
-                                                        key matches enrolment?  no ─▶ "Wrong PIN"
+                                                        public key = enrolled one?  no ─▶ "Wrong PIN"
                                                           yes: sign "confirm" ─────────────────────▶ reset budget
                                                         build W5 transfer locally, sign (60 s validity),
                                                         wipe key, broadcast ─────────────────────────────────────────▶ TON testnet
@@ -82,7 +81,7 @@ Three packages and one service:
 - Never logged, stored or sent: PIN, digits, start positions, gesture sequence. The Even bridge itself logs every raw input event to the console; the app filters those lines (`app/src/quiet.ts`). A test asserts a full PIN entry produces no console output; manual greps of the simulator console found no PINs.
 - Leaving the app mid-entry discards the digits.
 
-### 2. The confirmation factor: OPRF-enforced attempt limit
+### 2. Brute-force resistance: OPRF-enforced attempt limit
 
 **Enrolment** (once, on the glasses): the app creates a 32-byte phone secret and a 128-bit `walletId`, pins the guard's VOPRF public key for that wallet, runs one guarded derivation of the chosen PIN, and binds the resulting public key at the guard with a signature (`/guard/enrol`, first write wins). It stores only `walletId`, the guard public key, the phone secret, the wallet public key and address. Never the PIN, seed or private key.
 
@@ -91,7 +90,7 @@ Three packages and one service:
 1. App: `x = "pinwheel-pin-v1|" ‖ walletId ‖ "|" ‖ PIN`; `(r, B) = blind(x)`; send `{walletId, B}`.
 2. Guard: atomically check and increment the wallet's unconfirmed-attempt counter (DynamoDB conditional write); refuse with `423` if locked; return `E = k·B` and a DLEQ proof (VOPRF, ristretto255-SHA512).
 3. App: verify the proof against the pinned public key (a misbehaving guard is reported as a guard error, never as a wrong PIN); `y = finalize(x, r, E)`.
-4. App: `seed = Argon2id(y, salt = phone secret, 128 MiB, t = 4, p = 1)`; Ed25519 key from seed; compare with the enrolled public key.
+4. App: `seed = Argon2id(y, salt = phone secret, 128 MiB, t = 4, p = 1)`; Ed25519 key pair from seed; compare its public key with the enrolled wallet public key. The app stores no PIN and no PIN hash: the only reference value is the public key, which is public anyway (it is the wallet address), and the only way to test a PIN against it is through the guard.
 5. Match: sign `"pinwheel-guard-confirm-v1|walletId|epoch"` and send to `/guard/confirm`, which resets the counter and bumps the epoch (so the signature cannot be replayed). Mismatch: "Wrong PIN"; the guard has already counted it.
 
 **Why this works**
@@ -123,7 +122,9 @@ Three packages and one service:
 - Intents are single-use, expire after 5 minutes, are bound to the paired device, and are re-checked with the server after the PIN and before signing, so a `/cancel` in Telegram wins even after a correct PIN.
 - After broadcasting, the app reports the transaction hash; the bot verifies on chain that it is a successful transfer of the right amount from the right wallet to the right address before telling the user "Sent".
 
-### 4. Testnet only
+### 4. Network checks
+
+The PoC runs on TON testnet. So that a misconfigured endpoint cannot send a real transfer:
 
 - Endpoints must be on an allowlist of testnet hosts (https only; look-alikes like `testnet.tonapi.io.evil.com` are refused, tested).
 - At startup the app asks the chain for its global id (config param 19) and refuses to run unless it is `-3` (testnet).
@@ -159,7 +160,7 @@ This is a proof of concept. Please read these before drawing conclusions.
 
 ## Beyond this PoC
 
-The contribution is a reusable **confirmation factor**, not a wallet. Natural next integrations:
+The contribution is a reusable **eyes-only PIN**, not a wallet. Natural next integrations:
 
 - **Any wallet as a co-signer.** A W5 *extension* contract holding the glasses key with a per-transfer spending cap, while the wallet's own key is a 24-word recovery phrase kept offline (planned stretch "M6"). Big transfers keep their normal path; everyday ones get approved on the glasses.
 - **TON Connect / Telegram Wallet / Mini Apps.** Approve dApp transactions on the lens instead of on the phone screen.
@@ -292,7 +293,7 @@ External services (testnet): TonAPI and toncenter (read, broadcast, DNS), Telegr
 
 ## Hackathon rules
 
-- Testnet only: enforced in code (endpoint allowlist, chain global id check, wallet network id) and in the AWS template.
+- Runs on TON testnet with test coins.
 - No user funds are held: each user's wallet key exists only on their device, derived on demand.
 - No financial advice.
 - No keys, tokens or secrets in the repository (`.env` files are ignored; AWS secrets live in SSM). No API keys in the app bundle.

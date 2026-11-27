@@ -1,6 +1,6 @@
 # Demo script (3 minutes)
 
-Goal: show a confirmation factor for glasses that a bystander cannot read and a thief cannot brute-force,
+Goal: show an eyes-only PIN for glasses that a bystander cannot read and a thief cannot brute-force,
 approving a real TON testnet transfer requested in Telegram.
 
 Four scenes: **pay**, **wrong PIN**, **lying server**, **thief with a copy of the phone**.
@@ -82,7 +82,7 @@ PASS  then locked for about 1 hour (423)
 
 ### 2:50 – 3:00 · Close
 
-> "Private Eye: a confirmation factor for wearables that can't be shoulder-surfed or brute-forced. Today it signs TON transfers from Telegram; the same factor can co-sign any wallet, approve dApp transactions, or gate trading agents. Testnet only, simulator only, all code written this week."
+> "Private Eye: an eyes-only PIN for wearables that can't be shoulder-surfed or brute-forced. Today it signs TON transfers from Telegram; the same factor can co-sign any wallet, approve dApp transactions, or gate trading agents. Shown here on TON testnet in the Even simulator; all code written this week."
 
 ## If something goes wrong on camera
 

@@ -1,4 +1,4 @@
-# Deploying Private Eye to AWS (testnet only)
+# Deploying Private Eye to AWS
 
 Two Lambda functions with Function URLs, two DynamoDB tables, three SSM SecureString parameters.
 
@@ -33,7 +33,7 @@ USE_LOCAL_SEED=1 sh infra/setup-secrets.sh   # reuse guard/.env's dev seed: a wa
 Creates `/pinwheel/oprf-master-seed` and `/pinwheel/telegram-webhook-secret` if absent (never
 overwrites them), and writes `/pinwheel/telegram-bot-token` from `server/.env`. Prints no secrets.
 
-**Losing `/pinwheel/oprf-master-seed` makes every enrolled wallet unrecoverable.** Testnet only.
+**Losing `/pinwheel/oprf-master-seed` makes every enrolled wallet unrecoverable.**
 
 ## 2. Build and deploy
 
