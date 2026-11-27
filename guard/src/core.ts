@@ -5,7 +5,7 @@ import { ed25519 } from '@noble/curves/ed25519.js'
 import {
   confirmMessage, enrolMessage, GUARD_MAX_UNCONFIRMED, isHex, isWalletId, keyInfo, lockDuration,
   type GuardEvaluateResponse,
-} from '@pinwheel/shared'
+} from '@private-eye/shared'
 
 export interface GuardRecord {
   walletId: string

@@ -4,7 +4,7 @@ import { keyPairFromSeed, signVerify } from '@ton/crypto'
 import { WalletContractV5R1 } from '@ton/ton'
 import { buildTransfer, normalizedHash } from '../src/ton'
 import { testnetWallet } from '../src/keys'
-import { MainnetRefused } from '@pinwheel/shared'
+import { MainnetRefused } from '@private-eye/shared'
 
 const kp = keyPairFromSeed(Buffer.alloc(32, 7))
 const wallet = testnetWallet(kp.publicKey)

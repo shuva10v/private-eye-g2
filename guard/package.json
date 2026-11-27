@@ -1,5 +1,5 @@
 {
-  "name": "@pinwheel/guard",
+  "name": "@private-eye/guard",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,6 +11,6 @@
   },
   "dependencies": {
     "@noble/curves": "2.4.0",
-    "@pinwheel/shared": "*"
+    "@private-eye/shared": "*"
   }
 }

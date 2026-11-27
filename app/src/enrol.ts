@@ -5,7 +5,7 @@
 // A copy of the phone's storage is useless without the guard, and the guard allows
 // only GUARD_MAX_UNCONFIRMED evaluations until the wallet key proves a correct PIN.
 import { sign } from '@ton/crypto'
-import { confirmMessage, enrolMessage } from '@pinwheel/shared'
+import { confirmMessage, enrolMessage } from '@private-eye/shared'
 import { checkDigits, constantTimeEqual, deriveKeyPair, KDF, newPhoneSecret, walletAddress, wipe } from './keys'
 import { oprf, toHex, type GuardApi } from './guard'
 import { b64, hex, saveEnrolment, type Enrolment, type KV } from './storage'

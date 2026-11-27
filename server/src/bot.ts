@@ -1,5 +1,5 @@
 // Telegram message handling. Pure logic over injected dependencies, so it can be tested.
-import { formatGram, parseSend, type Intent } from '@pinwheel/shared'
+import { formatGram, parseSend, type Intent } from '@private-eye/shared'
 import { INTENT_TTL_MS, PAIR_CODE_TTL_MS, type IntentRecord, type Store } from './store'
 
 export interface BotDeps {
@@ -10,7 +10,7 @@ export interface BotDeps {
 }
 
 const HELP = [
-  'PIN Wheel approves TON testnet transfers on your Even G2 glasses with a PIN only you can see.',
+  'Private Eye approves TON testnet transfers on your Even G2 glasses with a PIN only you can see.',
   '',
   '/start - pair your glasses (shows a pairing code)',
   'send 1 gram to name.ton - request a transfer (also: "ton"; a raw address works too; optional "comment" in quotes)',
@@ -33,7 +33,7 @@ export async function handleMessage(deps: BotDeps, chatId: number, text: string)
     const existing = await store.deviceByChat(chatId)
     return [
       `Pairing code: ${code}`,
-      `Enter it on the PIN Wheel phone screen within ${PAIR_CODE_TTL_MS / 60_000} minutes.`,
+      `Enter it on the Private Eye phone screen within ${PAIR_CODE_TTL_MS / 60_000} minutes.`,
       existing ? `\n(Already paired with wallet ...${tail(deps.friendly(existing.address))}; pairing again replaces it.)` : '',
       '\nThen: send 1 gram to name.ton',
     ].join('\n')

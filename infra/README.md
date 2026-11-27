@@ -1,4 +1,4 @@
-# Deploying PIN Wheel to AWS (testnet only)
+# Deploying Private Eye to AWS (testnet only)
 
 Two Lambda functions with Function URLs, two DynamoDB tables, three SSM SecureString parameters.
 

@@ -1,4 +1,4 @@
-# PIN Wheel
+# Private Eye
 
 **A confirmation factor for smart glasses that cannot be shoulder-surfed and cannot be brute-forced.**
 Proof of concept on Even Realities G2 (simulator) signing real transfers on TON testnet, driven from Telegram.
@@ -17,7 +17,7 @@ A PIN would fix that, but a PIN on a wearable has two classic weaknesses:
 1. **Observation.** The hand gestures that enter it are visible. Watch someone swipe "up 3, tap" four times and you know the PIN.
 2. **Offline guessing.** Whatever the phone stores to check the PIN can be copied, and 10,000 four-digit PINs are guessed in minutes.
 
-## What PIN Wheel adds
+## What Private Eye adds
 
 A **knowledge factor for wearables** with two properties, each enforced by cryptography rather than by UI:
 
@@ -198,6 +198,16 @@ send `/start` to your bot, type the 8-digit code into the phone panel, then send
 ### AWS (bot + guard as Lambdas)
 
 See [infra/README.md](infra/README.md): `setup-secrets.sh` → `npm run build:lambda` → `sam deploy` → `smoke.mjs` → `set-webhook.sh` → `configure-app.mjs`.
+
+### Why some identifiers still say `pinwheel`
+
+The project was called PIN Wheel during development. A few names keep that spelling on purpose, because changing them changes keys or orphans live state:
+
+- **Protocol labels** (`pinwheel-pin-v1`, `pinwheel-guard-v1`, `pinwheel-guard-confirm-v1`, `pinwheel-guard-enrol-v1`) are hashed into the OPRF input and the per-wallet guard key. Renaming them gives every enrolled wallet a new address.
+- **App storage keys** (`pinwheel.enrolment.kdf3`, …): renaming them makes the app lose its enrolment.
+- **SSM parameter paths** (`/pinwheel/*`) and the stack name `pinwheel-testnet` belong to the deployed stack. The master seed cannot be moved without migrating it.
+
+A new protocol version would be the time to rename them.
 
 ## Evidence
 

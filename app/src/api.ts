@@ -2,7 +2,7 @@
 // Deployed: VITE_API_URL = <bot Function URL>/api (see infra/configure-app.mjs).
 // Sends only: pairing code, wallet address + public key, intent outcomes, lockout notices.
 // Never the PIN, digits, wheel positions, gestures, phone secret or any private key.
-import { isIntent, type Intent } from '@pinwheel/shared'
+import { isIntent, type Intent } from '@private-eye/shared'
 import type { KV } from './storage'
 
 const TOKEN_KEY = 'pinwheel.device-token'

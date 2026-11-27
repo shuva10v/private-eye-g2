@@ -1,7 +1,7 @@
 // Transport-independent request handling: used by the local Node server and by Lambda.
 // Routes: /api/* for the glasses app (device token auth), /telegram for the bot webhook.
 import { Address } from '@ton/core'
-import { PAIR_CODE_DIGITS } from '@pinwheel/shared'
+import { PAIR_CODE_DIGITS } from '@private-eye/shared'
 import { handleMessage, lockoutText, resultText, type BotDeps } from './bot'
 import type { Device, Store } from './store'
 

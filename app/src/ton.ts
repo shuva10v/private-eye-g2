@@ -5,7 +5,7 @@ import { Address, beginCell, Cell, external, internal, SendMode, storeMessage } 
 import type { WalletContractV5R1 } from '@ton/ton'
 import {
   assertTestnetEndpoint, assertTestnetGlobalId, DEFAULT_ENDPOINTS, TESTNET_GLOBAL_ID, MainnetRefused,
-} from '@pinwheel/shared'
+} from '@private-eye/shared'
 
 export const endpoints = {
   tonapi: import.meta.env?.VITE_TONAPI_URL || DEFAULT_ENDPOINTS.tonapi,

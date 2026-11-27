@@ -28,7 +28,7 @@ Screen layout: Telegram (desktop or phone mirror) on the left, the Even Hub simu
 
 *On screen: glasses idle, "Waiting for requests from your Telegram bot".*
 
-> "Glasses are perfect for approving payments: the request is in front of your eyes and nobody else can read it. But today approval on glasses is a tap, and anyone wearing them can tap. A PIN fixes that, except a PIN on a wearable can be watched, and whatever the phone stores to check it can be stolen and brute-forced. PIN Wheel fixes both."
+> "Glasses are perfect for approving payments: the request is in front of your eyes and nobody else can read it. But today approval on glasses is a tap, and anyone wearing them can tap. A PIN fixes that, except a PIN on a wearable can be watched, and whatever the phone stores to check it can be stolen and brute-forced. Private Eye fixes both."
 
 ### 0:20 – 1:10 · Scene 1: pay
 
@@ -82,7 +82,7 @@ PASS  then locked for about 1 hour (423)
 
 ### 2:50 – 3:00 · Close
 
-> "PIN Wheel: a confirmation factor for wearables that can't be shoulder-surfed or brute-forced. Today it signs TON transfers from Telegram; the same factor can co-sign any wallet, approve dApp transactions, or gate trading agents. Testnet only, simulator only, all code written this week."
+> "Private Eye: a confirmation factor for wearables that can't be shoulder-surfed or brute-forced. Today it signs TON transfers from Telegram; the same factor can co-sign any wallet, approve dApp transactions, or gate trading agents. Testnet only, simulator only, all code written this week."
 
 ## If something goes wrong on camera
 

@@ -3,7 +3,7 @@
 // cannot fool both. Testnet only.
 import './polyfill'
 import { Address } from '@ton/core'
-import { assertTestnetEndpoint, DEFAULT_ENDPOINTS, parseTarget } from '@pinwheel/shared'
+import { assertTestnetEndpoint, DEFAULT_ENDPOINTS, parseTarget } from '@private-eye/shared'
 
 const BASE = import.meta.env?.VITE_TONCENTER_V3_URL || DEFAULT_ENDPOINTS.toncenterV3
 

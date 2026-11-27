@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: >
-  PIN Wheel (TON testnet only). Two Lambdas with separate privileges:
+  Private Eye (TON testnet only). Two Lambdas with separate privileges:
   "guard" holds the OPRF master seed and the PIN attempt counters;
   "bot" is the Telegram webhook and the glasses app API. The bot cannot read the guard's
   secret or table. Secrets live in SSM Parameter Store (SecureString), created by

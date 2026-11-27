@@ -1,4 +1,4 @@
-import { PAIR_CODE_DIGITS } from '@pinwheel/shared'
+import { PAIR_CODE_DIGITS } from '@private-eye/shared'
 
 // The phone-side screen (the WebView inside the Even app). Shows status and the wallet
 // address. It never shows or accepts the PIN: PIN entry happens only on the glasses.
@@ -16,7 +16,7 @@ export function mountPhone(): PhoneView {
   const root = document.querySelector<HTMLDivElement>('#app')!
   root.innerHTML = `
     <main style="font:15px/1.45 system-ui,sans-serif;color:#e6e6e6;background:#1b1b1b;min-height:100vh;padding:16px;box-sizing:border-box;max-width:560px">
-      <h1 style="font-size:18px;margin:0 0 4px">PIN Wheel</h1>
+      <h1 style="font-size:18px;margin:0 0 4px">Private Eye</h1>
       <div style="color:#999;font-size:13px;margin-bottom:16px">TON testnet only. PIN entry happens on the glasses.</div>
       <div id="status" style="color:#3CFA44;margin-bottom:16px">Starting...</div>
       <div id="result" style="margin-bottom:16px;word-break:break-all"></div>

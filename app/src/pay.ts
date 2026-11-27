@@ -2,7 +2,7 @@
 // intent fields checked here; the transfer is built locally from the same fields.
 import './polyfill'
 import { Address } from '@ton/core'
-import { formatGram, isIntent, type Intent } from '@pinwheel/shared'
+import { formatGram, isIntent, type Intent } from '@private-eye/shared'
 import { testnetWallet, wipe } from './keys'
 import type { KeyPair } from '@ton/crypto'
 import { broadcast, buildTransfer, getAccount, getSeqno } from './ton'

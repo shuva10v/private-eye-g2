@@ -10,12 +10,12 @@ import { Lockout } from './lockout'
 import { displayName, PayError, prepare, signAndSend, type Prepared } from './pay'
 import { assertTestnet, explorerTx, waitForTransaction } from './ton'
 import type { Gesture } from './input'
-import type { Intent } from '@pinwheel/shared'
+import type { Intent } from '@private-eye/shared'
 import { Api, type Outcome } from './api'
 import { GuardLocked, GuardUnavailable, httpGuard } from './guard'
 
 const phone = mountPhone()
-const glasses = await connectGlasses('PIN Wheel\n\nStarting...')
+const glasses = await connectGlasses('Private Eye\n\nStarting...')
 const kv = mirrorKV(bridgeKV(glasses.bridge), webKV())
 const lockout = new Lockout(kv)
 const api = new Api(kv)
@@ -60,7 +60,7 @@ try {
   await assertTestnet()
 } catch (err) {
   const msg = (err as Error).message
-  console.log(`[pinwheel] refusing to start: ${msg}`)
+  console.log(`[private-eye] refusing to start: ${msg}`)
   phone.status(`Refusing to start: ${msg}`)
   await busy(`Refusing to start.\n\n${msg.slice(0, 120)}`)
   throw err
@@ -84,18 +84,18 @@ function home() {
     phone.status('Not set up. Choose a PIN on the glasses.')
     phone.wallet(null)
     phone.pairing('hidden')
-    return idle('Welcome to PIN Wheel\n\nTap to choose a 4-digit PIN.\nYou will enter it twice.', setup)
+    return idle('Welcome to Private Eye\n\nTap to choose a 4-digit PIN.\nYou will enter it twice.', setup)
   }
   phone.wallet(enrolment.address, 'Fund it from the testnet faucet: @testgiver_ton_bot')
-  console.log(`[pinwheel] wallet ${enrolment.address}`)
+  console.log(`[private-eye] wallet ${enrolment.address}`)
   if (!api.paired) {
     phone.status('Ready. Pair with Telegram to receive payment requests.')
     phone.pairing('unpaired')
-    return idle(`PIN Wheel\n\nWallet ...${tail(enrolment.address)}\n\nPair with Telegram on your phone.`, home)
+    return idle(`Private Eye\n\nWallet ...${tail(enrolment.address)}\n\nPair with Telegram on your phone.`, home)
   }
   phone.status('Ready. Waiting for payment requests.')
   phone.pairing('paired')
-  idle(`PIN Wheel\n\nWallet ...${tail(enrolment.address)}\n\nWaiting for requests from\nyour Telegram bot.`, () => void checkInbox())
+  idle(`Private Eye\n\nWallet ...${tail(enrolment.address)}\n\nWaiting for requests from\nyour Telegram bot.`, () => void checkInbox())
 }
 
 // ---- inbox: poll the server while the app is open --------------------------
@@ -119,7 +119,7 @@ async function checkInbox() {
       return
     }
     seen.add(intent.id)
-    console.log('[pinwheel] payment request received')
+    console.log('[private-eye] payment request received')
     pay(intent)
   } catch {
     // offline: try again on the next tick
@@ -145,8 +145,8 @@ function setup() {
         enrolment = e
         // A new wallet: the old pairing refers to the old address, so pair again.
         if (api.paired) await api.unpair()
-        console.log(`[pinwheel] enrolled; key derivation took ${ms} ms`)
-        console.log(`[pinwheel] wallet ${e.address}`)
+        console.log(`[private-eye] enrolled; key derivation took ${ms} ms`)
+        console.log(`[private-eye] wallet ${e.address}`)
         phone.status(`Wallet created. Key derivation took ${ms} ms.`)
         phone.wallet(e.address, 'Fund it from the testnet faucet: @testgiver_ton_bot')
         idle(`Wallet ready\n\nAddress ends ...${tail(e.address)}\nFull address is on your phone.\n\nTap to continue.`, home)
@@ -191,7 +191,7 @@ async function pay(intent: Intent) {
     const msg = err instanceof PayError ? err.message : `Network error: ${(err as Error).message}`
     if (msg === 'Request expired') return finish({ status: 'expired' }, 'Request expired.', msg)
     if (msg === 'Address mismatch') {
-      console.log('[pinwheel] refused: address mismatch')
+      console.log('[private-eye] refused: address mismatch')
       return finish(
         { status: 'failed', reason: 'address mismatch: the app resolved the name to a different address' },
         `ADDRESS MISMATCH\n\n${displayName(intent.name)} resolves to a\ndifferent address than the\nserver sent. Nothing was signed.`,
@@ -240,7 +240,7 @@ async function pay(intent: Intent) {
       // The guard's budget is the one that holds against a copied phone; show the tighter one.
       const left = Math.min(local.left, r.attemptsLeft)
       const lockedMs = local.lockedMs || (r.attemptsLeft === 0 ? 3_600_000 : 0)
-      console.log(`[pinwheel] wrong PIN; ${left} attempts left`)
+      console.log(`[private-eye] wrong PIN; ${left} attempts left`)
       if (lockedMs) {
         stage = 'done'
         active = null
@@ -275,7 +275,7 @@ async function pay(intent: Intent) {
       const m = (err as Error).message
       return finish({ status: 'failed', reason: m.slice(0, 100) }, `Send failed.\n${m.slice(0, 100)}`, `Send failed: ${m}`)
     }
-    console.log(`[pinwheel] broadcast; message hash ${normHash}`)
+    console.log(`[private-eye] broadcast; message hash ${normHash}`)
     phone.status('Sent. Waiting for the network...')
     await busy(`${what}\n\nSent. Waiting for the network...`)
     const tx = await waitForTransaction(normHash).catch(() => null)
@@ -283,7 +283,7 @@ async function pay(intent: Intent) {
       phone.result(`Not confirmed yet. Message hash ${normHash}`)
       return finish(null, `${what}\n\nSent, not confirmed yet.\nCheck your phone.`, 'Sent, not confirmed yet.')
     }
-    console.log(`[pinwheel] tx ${tx.hash} success=${tx.success}`)
+    console.log(`[private-eye] tx ${tx.hash} success=${tx.success}`)
     phone.result(`Transaction ${tx.hash}`, explorerTx(tx.hash))
     if (tx.success)
       finish({ status: 'sent', txHash: tx.hash }, `Sent ${p.amountText} GRAM\nto ${p.label}\n\nTx ...${tx.hash.slice(-8)}\nLink is on your phone.`, `Sent ${p.amountText} GRAM to ${p.label}.`)
@@ -343,4 +343,4 @@ glasses.onGesture((g: Gesture) => {
 })
 
 home()
-console.log('[pinwheel] ready')
+console.log('[private-eye] ready')

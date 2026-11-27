@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ristretto255_oprf, ed25519 } from '@noble/curves/ed25519.js'
-import { confirmMessage, enrolMessage, GUARD_LOCK_SCHEDULE_MS, oprfInput } from '@pinwheel/shared'
+import { confirmMessage, enrolMessage, GUARD_LOCK_SCHEDULE_MS, oprfInput } from '@private-eye/shared'
 import { Guard, memoryStore } from '../src/core'
 import { route } from '../src/routes'
 

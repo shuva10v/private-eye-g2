@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ristretto255_oprf } from '@noble/curves/ed25519.js'
-import { oprfInput } from '@pinwheel/shared'
+import { oprfInput } from '@private-eye/shared'
 import { fakeDynamo } from '../../shared/testing/fake-dynamo'
 import { dynamoStore } from '../src/dynamo'
 import { Guard } from '../src/core'

@@ -1,6 +1,6 @@
 // Server-side TON reads (testnet only): DNS resolution, balance, transaction check.
 import { Address } from '@ton/core'
-import { assertTestnetEndpoint, DEFAULT_ENDPOINTS } from '@pinwheel/shared'
+import { assertTestnetEndpoint, DEFAULT_ENDPOINTS } from '@private-eye/shared'
 
 export const TONAPI = process.env.TONAPI_URL || DEFAULT_ENDPOINTS.tonapi
 assertTestnetEndpoint(TONAPI) // refuse to start against anything but testnet

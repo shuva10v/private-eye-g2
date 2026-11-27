@@ -9,7 +9,7 @@
 //        intent#<id>     -> IntentRecord                  (TTL, 7 days)
 //        open#<deviceId> -> {intentId}                    (the one open intent)
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
-import { PAIR_CODE_DIGITS, PAIR_FAILS_PER_MIN, type Intent } from '@pinwheel/shared'
+import { PAIR_CODE_DIGITS, PAIR_FAILS_PER_MIN, type Intent } from '@private-eye/shared'
 import type { CasKV } from './kv'
 
 export const PAIR_CODE_TTL_MS = 10 * 60_000

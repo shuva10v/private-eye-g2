@@ -3,7 +3,7 @@
 // proof against the public key pinned at enrolment, so a misbehaving guard shows up as
 // a guard error, not as a wrong PIN.
 import { ristretto255_oprf } from '@noble/curves/ed25519.js'
-import { oprfInput, type GuardEvaluateResponse } from '@pinwheel/shared'
+import { oprfInput, type GuardEvaluateResponse } from '@private-eye/shared'
 
 export class GuardLocked extends Error {
   constructor(public retryAfterMs: number) {
