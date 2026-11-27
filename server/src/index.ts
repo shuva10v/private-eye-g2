@@ -21,13 +21,8 @@ const store = new Store(memoryKV(new URL('../data/kv.json', import.meta.url).pat
 const tg = new Telegram(token)
 const notify = async (chatId: number, text: string) => void (await tg.sendMessage(chatId, text))
 
-// DEMO ONLY: simulate a compromised server that swaps the resolved address for every name.
-// Used to show that the glasses refuse ("Address mismatch"). Never set in normal use.
-const lie = process.env.DEMO_LIE_ADDRESS?.trim()
-if (lie) log(`!!! DEMO_LIE_ADDRESS is set: this server will LIE about every name it resolves (-> ${lie}) !!!`)
-const resolveName = lie
-  ? async (name: string) => ((await ton.resolveName(name)) ? (await import('@ton/core')).Address.parse(lie).toRawString() : null)
-  : ton.resolveName
+const { withDemoLie } = await import('./demo')
+const resolveName = withDemoLie(ton.resolveName, process.env.DEMO_LIE_ADDRESS, log)
 
 const deps = { store, resolveName, getBalance: ton.getBalance, friendly: ton.friendly }
 createApi({ ...deps, notify, verifyTransfer: ton.verifyTransfer, explorerTx: ton.explorerTx, log }).listen(port, '127.0.0.1', () =>

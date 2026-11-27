@@ -25,6 +25,12 @@ Parameters:
       Max concurrent guard invocations. Caps cost if someone floods the public URL; real use is a
       few calls per payment. 0 = no reservation (needed if the account's total concurrency limit is
       too low to reserve any: check with aws lambda get-account-settings).
+  DemoLieAddress:
+    Type: String
+    Default: ''
+    Description: >
+      DEMO ONLY. When set to a TON address, the bot lies and resolves every name to it, to show the
+      glasses refusing ("ADDRESS MISMATCH"). Leave empty in normal use.
   TonApiUrl:
     Type: String
     Default: https://testnet.tonapi.io
@@ -116,6 +122,7 @@ Resources:
           TELEGRAM_BOT_TOKEN_PARAM: !Ref TelegramBotTokenParam
           TELEGRAM_WEBHOOK_SECRET_PARAM: !Ref TelegramWebhookSecretParam
           TONAPI_URL: !Ref TonApiUrl
+          DEMO_LIE_ADDRESS: !Ref DemoLieAddress
       Policies:
         - Statement:
             - Effect: Allow

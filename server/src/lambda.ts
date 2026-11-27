@@ -5,6 +5,7 @@ import { dynamoKV } from './dynamo'
 import { createRouter } from './routes'
 import { Telegram } from './telegram'
 import { secret } from './secrets'
+import { withDemoLie } from './demo'
 
 let handle: ReturnType<typeof createRouter> | null = null
 
@@ -22,7 +23,7 @@ async function init() {
     verifyTransfer: ton.verifyTransfer,
     explorerTx: ton.explorerTx,
     friendly: ton.friendly,
-    resolveName: ton.resolveName,
+    resolveName: withDemoLie(ton.resolveName, process.env.DEMO_LIE_ADDRESS, log),
     getBalance: ton.getBalance,
     webhookSecret,
     log,
