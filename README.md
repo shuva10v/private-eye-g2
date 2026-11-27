@@ -142,22 +142,6 @@ Both Function URLs are public (a WebView app cannot hold AWS credentials), and s
 the guard needs blinded points and wallet signatures; the bot needs a device token or Telegram's webhook secret.
 Abuse limits: guard reserved concurrency (cost cap), pairing codes of 8 digits with a global limit of 30 wrong codes per minute stored in DynamoDB (so it holds across Lambda containers), webhook secret check, request size limits.
 
-## Honest limits
-
-This is a proof of concept. Please read these before drawing conclusions.
-
-- **Simulator only.** Nothing has run on G2 hardware or inside the Even app's WebView. The simulator's storage, timing and input may differ.
-- **The app sees the PIN while decoding it.** Malware inside the WebView at that moment wins.
-- **Keys live in JavaScript memory.** The app overwrites the key material it holds, but JavaScript gives no guarantee about engine copies, and hash-wasm's WebAssembly memory may retain Argon2 inputs until reused.
-- **No secure hardware.** The Even Hub SDK exposes no keychain, keystore or biometrics, so the phone secret sits in the SDK's key-value storage (plus WebView `localStorage` as a simulator fallback; Even's docs say only the SDK storage is reliable on phones).
-- **The guard is a single service.** If it is down, nobody can sign. If its master seed is lost, every wallet is unrecoverable (no recovery path in this PoC). If its master seed *and* a phone's storage leak together, that wallet is back to offline guessing at Argon2id cost.
-- **The guard budget slows, it does not stop, a persistent attacker.** With the 1 h / 4 h / 24 h schedule, someone holding a copy of the phone's storage gets about 5 guesses a day: ≈ 18 % of a 4-digit PIN space per year. Longer PINs, a steeper schedule, or a permanent lock after N locks would tighten this; the guard also has no channel yet to alert the user on its own (the app reports lockouts to the bot, an attacker would not).
-- **The guard learns metadata:** which `walletId` attempts a PIN and when (not what, and not which transfer).
-- **The 3-attempt lockout on the glasses** protects against someone using the UI, not against extraction.
-- **Front visibility of the G2 display** at close range has not been tested. The wheel assumes the lens is private.
-- **`.t.me` names do not resolve on testnet**, so only `.ton` names and raw addresses are supported.
-- **Lambda limits:** the app polls for intents every 2.5 s while open; the glasses app can only act while it is open on the glasses.
-
 ## Beyond this PoC
 
 The contribution is a reusable **eyes-only PIN**, not a wallet. Natural next integrations:
@@ -167,7 +151,6 @@ The contribution is a reusable **eyes-only PIN**, not a wallet. Natural next int
 - **Trading agents.** The same derivation with a secp256k1 key, registered as a Hyperliquid API (agent) wallet: place orders after a PIN on the glasses (planned stretch "M7").
 - **Exchange withdrawals and 2FA.** A second factor that is something you *know*, entered privately, and rate-limited by a service that cannot see it.
 - **Enterprise approvals.** Payments, deploys, access requests approved on glasses with a factor that a camera in the room cannot capture.
-- **Other wearables.** Anything with a private display and swipe/tap input: other glasses, watches, rings.
 - **Hardening the guard.** Run it inside a TEE, or split it into a threshold OPRF across independent operators, so no single guard operator can lock users out or (with a stolen phone) attack them; add a recovery path; let the guard notify the user directly on lockouts.
 
 ## Running it
@@ -290,11 +273,3 @@ Not covered by unit tests: the real DynamoDB service (covered by the deployed sm
 | `vite`, `vitest`, `typescript`, `tsx`, `esbuild`, `pngjs` | — | build, tests, tooling |
 
 External services (testnet): TonAPI and toncenter (read, broadcast, DNS), Telegram Bot API, AWS Lambda/DynamoDB/SSM.
-
-## Hackathon rules
-
-- Runs on TON testnet with test coins.
-- No user funds are held: each user's wallet key exists only on their device, derived on demand.
-- No financial advice.
-- No keys, tokens or secrets in the repository (`.env` files are ignored; AWS secrets live in SSM). No API keys in the app bundle.
-- The currency is shown as GRAM (renamed from Toncoin in June 2026); `ton` is accepted as an alias.
