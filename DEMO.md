@@ -9,14 +9,14 @@ Four scenes: **pay**, **wrong PIN**, **lying server**, **thief with a copy of th
 
 Screen layout: Telegram (desktop or phone mirror) on the left, the Even Hub simulator (glasses + phone panel) on the right, a terminal below.
 
-1. Stack deployed and webhook set (see `infra/README.md`). App pointed at it (`app/.env.local`), `npm run dev` and `npm run simulate` running.
+1. Stack deployed and webhook set (see `infra/README.md`). App pointed at it (`app/.env` defaults to the demo stack; `app/.env.local` overrides), `npm run dev` and `npm run simulate` running.
 2. Glasses enrolled with the demo PIN **2580** and paired with the bot; wallet funded (≥ 0.3 GRAM) from `@testgiver_ton_bot`.
 3. Dry run once: `send 0.05 gram to g2-glasses-demo.ton`, approve. This warms the Lambdas (first call ≈ 1 s slower) and resets both PIN counters.
 4. For scene 3 you need a lying bot. Two options:
    - **Two takes (simplest):** record scenes 1, 2 and 4, then redeploy with
      `sam deploy --parameter-overrides DemoLieAddress=0QD9IzZvb59a4-luDvzMpIeg4hwwIPevM3fcnykNbmyREx7z`
      (from `infra/`), record scene 3, and redeploy with `DemoLieAddress=''` afterwards.
-   - **Local bot:** `sh infra/delete-webhook.sh`, delete `app/.env.local`, run `npm run guard`, and
+   - **Local bot:** `sh infra/delete-webhook.sh`, put `VITE_API_URL=/api` and `VITE_GUARD_URL=/guard` in `app/.env.local`, run `npm run guard`, and
      `DEMO_LIE_ADDRESS=0QD9IzZvb59a4-luDvzMpIeg4hwwIPevM3fcnykNbmyREx7z npm run server`
      (needs a local enrolment and pairing; the local guard has its own seed).
 5. Simulator controls: the on-screen **Up / Down / Click / Double Click** buttons. Turn the wheel by hand on camera; it is the point of the demo.

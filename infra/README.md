@@ -77,7 +77,8 @@ npm run dev                                        # restart Vite
 ```
 
 Then in the app: pair again (`/start` in Telegram). With a fresh seed, also "Reset wallet" and enrol again.
-To go back to local development, delete `app/.env.local` and restart Vite.
+This overrides the committed defaults in `app/.env` (the demo stack). For fully local development, put
+`VITE_API_URL=/api` and `VITE_GUARD_URL=/guard` in `app/.env.local` instead, and restart Vite.
 
 ## Abuse and cost limits
 

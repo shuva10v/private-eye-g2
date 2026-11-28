@@ -163,9 +163,21 @@ npm test                    # 115 unit tests
 npm run typecheck
 ```
 
+### Against the demo stack (quickest)
+
+`app/.env` points the app at the deployed demo bot and guard, so nothing else is needed:
+
+```sh
+npm run dev         # glasses app (Vite) on :5174
+npm run simulate    # Even Hub simulator
+```
+
+Then pair with the demo bot, [@g2_secure_bot](https://t.me/g2_secure_bot), as described below.
+
 ### Local (everything on your machine)
 
 ```sh
+printf 'VITE_API_URL=/api\nVITE_GUARD_URL=/guard\n' > app/.env.local   # override the demo stack
 cp server/.env.example server/.env     # TELEGRAM_BOT_TOKEN=<from @BotFather>
 cp guard/.env.example guard/.env       # OPRF_MASTER_SEED=<openssl rand -hex 32>
 npm run guard       # PIN guard on :8789
