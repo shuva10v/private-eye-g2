@@ -5,6 +5,10 @@ Proof of concept on Even Realities G2 (simulator) approving TON transfers reques
 
 > Hackathon "Heads Up" (Even Realities × TVM Ventures × Daos Hub), track Crypto & DeFi.
 
+[![Private Eye demo video (3 min)](https://img.youtube.com/vi/YSRZZQkzb2U/maxresdefault.jpg)](https://www.youtube.com/watch?v=YSRZZQkzb2U)
+
+▶️ **[Watch the 3-minute demo on YouTube](https://www.youtube.com/watch?v=YSRZZQkzb2U)**
+
 ---
 
 ## The problem
