@@ -1,93 +1,117 @@
-# Demo script (3 minutes)
+# Demo video script (≈ 2:50)
 
-Goal: show an eyes-only PIN for glasses that a bystander cannot read and a thief cannot brute-force,
-approving a real TON testnet transfer requested in Telegram.
+**Private Eye: an eyes-only PIN for smart glasses.** Whoever watches you enter it learns nothing; whoever copies your phone cannot brute-force it.
 
-Four scenes: **pay**, **wrong PIN**, **lying server**, **thief with a copy of the phone**.
+Format: voiceover over screen recordings, with short on-screen captions, at a calm pace.
+Layout for the flow scenes: Telegram on the left, the glasses lens on the right.
 
-## Before recording
+## Assets
 
-Screen layout: Telegram (desktop or phone mirror) on the left, the Even Hub simulator (glasses + phone panel) on the right, a terminal below.
-
-1. Stack deployed and webhook set (see `infra/README.md`). App pointed at it (`app/.env` defaults to the demo stack; `app/.env.local` overrides), `npm run dev` and `npm run simulate` running.
-2. Glasses enrolled with the demo PIN **2580** and paired with the bot; wallet funded (≥ 0.3 GRAM) from `@testgiver_ton_bot`.
-3. Dry run once: `send 0.05 gram to g2-glasses-demo.ton`, approve. This warms the Lambdas (first call ≈ 1 s slower) and resets both PIN counters.
-4. For scene 3 you need a lying bot. Two options:
-   - **Two takes (simplest):** record scenes 1, 2 and 4, then redeploy with
-     `sam deploy --parameter-overrides DemoLieAddress=0QD9IzZvb59a4-luDvzMpIeg4hwwIPevM3fcnykNbmyREx7z`
-     (from `infra/`), record scene 3, and redeploy with `DemoLieAddress=''` afterwards.
-   - **Local bot:** `sh infra/delete-webhook.sh`, put `VITE_API_URL=/api` and `VITE_GUARD_URL=/guard` in `app/.env.local`, run `npm run guard`, and
-     `DEMO_LIE_ADDRESS=0QD9IzZvb59a4-luDvzMpIeg4hwwIPevM3fcnykNbmyREx7z npm run server`
-     (needs a local enrolment and pairing; the local guard has its own seed).
-5. Simulator controls: the on-screen **Up / Down / Click / Double Click** buttons. Turn the wheel by hand on camera; it is the point of the demo.
-   (`node tools/pin.mjs enter 2580` can drive it if you need a steady take.)
+| # | Asset | Status | Source |
+|---|---|---|---|
+| A1 | Lens recording of the main flow (request → wheel → "Sent") | ✅ recorded | your `.mov` (tx `a48cd9a9…57ff`) |
+| A2 | Telegram: request and bot reply | ✅ | `docs/screen_g2_1.png` |
+| A3 | Telegram: "Sent" with explorer link | ✅ | `docs/screen_g2_2.png` |
+| A4 | Lens stills: home, confirm, wheel ×4, checking, sent, wrong PIN, rejected | ✅ | `docs/01…10-*.png` |
+| A5 | Explorer page of the transaction | ☐ to capture | open the link from A3 (tonviewer), screen-record a scroll |
+| A6 | Terminal: smoke test showing 5 guesses, then the lock | ☐ to capture | `npx tsx infra/smoke.mjs <BotUrl> <GuardUrl>` (see *Capturing*) |
+| A7 | Lens: "ADDRESS MISMATCH" (optional scene) | ☐ optional | needs the lying bot (see *Capturing*) |
+| A8 | Title card and end card | ☐ to make | text only; see scenes 1 and 8 |
+| A9 | Two simple diagrams: the wheel idea, the key formula | ☐ to make | can be built from the README text |
 
 ## Script
 
-### 0:00 – 0:20 · The problem
+### 1 · Hook (0:00 – 0:12)
 
-*On screen: glasses idle, "Waiting for requests from your Telegram bot".*
+**Visual:** title card on black, the lens still `03-wheel-start.png` fading in behind.
+**Caption:** *Private Eye: an eyes-only PIN for smart glasses*
 
-> "Glasses are perfect for approving payments: the request is in front of your eyes and nobody else can read it. But today approval on glasses is a tap, and anyone wearing them can tap. A PIN fixes that, except a PIN on a wearable can be watched, and whatever the phone stores to check it can be stolen and brute-forced. Private Eye fixes both."
+> Smart glasses are the perfect place to approve a payment. The request is right in front of your eyes, and nobody else can read it.
 
-### 0:20 – 1:10 · Scene 1: pay
+### 2 · The problem (0:12 – 0:32)
 
-1. In Telegram: `send 0.05 gram to g2-glasses-demo.ton`. Bot: "Send 0.05 GRAM to g2-glasses-demo.ton … Open your glasses to confirm."
-2. Glasses within ~3 s: `Send 0.05 GRAM / to g2-glasses-demo.ton / address …061Fb / Expires in 5 min`.
+**Visual:** two caption beats over a dimmed lens still (or diagram A9).
+**Caption 1:** *A tap proves nothing.*
+**Caption 2:** *A PIN can be watched, or copied and guessed.*
 
-   > "The bot only sends a request. The glasses resolve the name themselves, through a different provider, and show what will be signed."
-3. Click → the wheel. Turn it to 2, click; note the next digit starts somewhere new. Enter 5, 8, 0.
+> But today, approving on glasses is a tap, and anyone wearing them can tap. A PIN would help, except a PIN on a wearable has two problems: the hand gestures that enter it can be watched, and whatever the phone stores to check it can be copied and brute-forced in minutes.
 
-   > "Every digit starts at a random spot only I can see. Someone filming my hand sees 'up three, click', and that means nothing. The swipes are statistically independent of the PIN."
-4. "Checking PIN…" → "Sent 0.05 GRAM to g2-glasses-demo.ton". Telegram: "Sent 0.05 GRAM to g2-glasses-demo.ton." + explorer link. Click the link: testnet explorer, transaction successful.
+### 3 · The payment (0:32 – 1:15)
 
-   > "That's a real signature from a wallet v5 on TON testnet. The key existed for a few milliseconds and was wiped."
+**Visual:** split screen. Left: A2, then A3. Right: A1, with the wheel part sped up about 2× and the "Checking PIN…" wait trimmed.
 
-### 1:10 – 1:40 · Scene 2: wrong PIN
+| Time | Left (Telegram) | Right (lens, A1) | Caption |
+|---|---|---|---|
+| 0:32 | A2: the request message appears | home screen | *Ask in Telegram* |
+| 0:38 | A2: bot replies | confirm screen: *Send 0.05 GRAM to g2-glasses-demo.ton* | *The glasses check the name themselves* |
+| 0:46 | (hold) | wheel turning, digits picked | *Every digit starts at a random spot* |
+| 1:02 | (hold) | "Checking PIN…" → "Sent" | *Signed on the glasses* |
+| 1:08 | A3: "Sent" + explorer link | "Sent" | *A real transfer on TON testnet* |
 
-1. Telegram: `send 0.05 gram to g2-glasses-demo.ton`.
-2. Glasses: click, enter **1111**. → "Wrong PIN. 2 tries left."
+> I ask the bot to send 0.05 gram to g2-glasses-demo.ton. The bot only forwards a request; the glasses look up the name on their own and show me exactly what will be signed.
+> I approve with my PIN on the wheel. Each digit starts at a random position that only I can see.
+> The glasses derive the key, sign the transfer, send it, and forget the key. The bot confirms with a link to the explorer.
 
-   > "Wrong PIN. And this attempt was counted by a separate service we call the PIN guard, which never saw the PIN."
-3. Double click → "Request rejected." Telegram: "You rejected the request on your glasses."
+### 4 · Why watching doesn't help (1:15 – 1:35)
 
-### 1:40 – 2:15 · Scene 3: the server lies
+**Visual:** `03-wheel-start.png` and `05-wheel-next-digit.png` side by side, then a simple animation (A9): the same digit reached with "up 3" one time and "down 2" the next.
+**Caption:** *Same PIN, different swipes every time.*
 
-*(Lying bot active, see "Before recording".)*
+> Someone filming my hand sees "swipe, swipe, swipe, tap". It means nothing: the start position is random for every digit, so the swipes are independent of the PIN.
 
-1. Telegram: `send 0.05 gram to g2-glasses-demo.ton`. The bot answers with a **different address**: it has been told to lie.
+### 5 · Wrong PIN (1:35 – 1:50)
 
-   > "Now imagine the server is compromised and swaps the recipient."
-2. Glasses: **"ADDRESS MISMATCH — g2-glasses-demo.ton resolves to a different address than the server sent. Nothing was signed."** No PIN prompt at all.
-3. Telegram: "Transfer of 0.05 GRAM to g2-glasses-demo.ton failed: address mismatch…"
+**Visual:** `09-wrong-pin.png`, then `10-rejected.png`.
+**Caption:** *Every guess is counted by the PIN guard, which never sees the PIN.*
 
-   > "The glasses never sign what the server prepared. They build the transfer themselves from what they verified."
+> A wrong PIN is refused, and the attempt is counted by a separate service, the PIN guard. The guard never sees the PIN itself.
 
-### 2:15 – 2:50 · Scene 4: the thief with a copy of the phone
+### 6 · The stolen phone (1:50 – 2:20)
 
-*Terminal:*
-
-```sh
-npx tsx infra/smoke.mjs <BotUrl> <GuardUrl>
-```
-
-Point at:
+**Visual:** key formula diagram (A9), then the terminal (A6) with these two lines highlighted:
 
 ```
 PASS  parallel + sequential guesses -> exactly 5 evaluated (got 5)
 PASS  then locked for about 1 hour (423)
 ```
 
-> "Here's the part you can't see on the lens. The wallet key comes from the PIN *through an OPRF* run by the PIN guard. The phone sends only a blinded value, so the guard never learns the PIN, but every guess has to go through it. Even with a full copy of the phone's storage, an attacker gets five guesses, then the guard locks: one hour, four hours, a day. Without it, a four-digit PIN falls in under an hour offline. Only a signature from the right key resets the counter, and only the right PIN produces that key."
+**Caption 1:** *key = Ed25519( Argon2id( OPRF_guard(PIN), phone secret ) )*
+**Caption 2:** *A full copy of the phone = 5 guesses, not 10,000.*
 
-### 2:50 – 3:00 · Close
+> Here is the part you can't see on the lens. The wallet key is derived from the PIN through an oblivious PRF run by the guard. The phone sends only a blinded value, so the guard learns nothing about the PIN, but every guess has to go through it. Steal a full copy of the phone, and you get five guesses. Then the guard locks: one hour, four hours, a day. Only a signature from the right key resets the count, and only the right PIN produces that key.
 
-> "Private Eye: an eyes-only PIN for wearables that can't be shoulder-surfed or brute-forced. Today it signs TON transfers from Telegram; the same factor can co-sign any wallet, approve dApp transactions, or gate trading agents. Shown here on TON testnet in the Even simulator; all code written this week."
+### 7 · The lying server (optional, 2:20 – 2:35)
 
-## If something goes wrong on camera
+Use only if A7 is captured; otherwise cut it and give the time to scenes 3 and 8.
 
-- **No request on the glasses:** the app polls every 2.5 s only while open; tap the home screen once to poll immediately.
-- **"PIN entry locked by the PIN guard":** too many wrong PINs in rehearsal. Wait out the lock (1 h), or use a fresh enrolment.
-- **"Too many wrong PINs" (local):** the glasses' own 3-try cool-down (5 min); a correct PIN afterwards resets both counters.
-- **"Not enough GRAM":** fund the wallet again from `@testgiver_ton_bot`.
-- **Bot silent:** check the webhook (`sh infra/set-webhook.sh <BotUrl>`) and that no local `npm run server` is fighting it.
+**Visual:** Telegram shows a request; the lens shows *ADDRESS MISMATCH … Nothing was signed.*
+**Caption:** *The glasses never sign what the server prepared.*
+
+> And if the server is compromised and swaps the address? The glasses resolve the name themselves, see the mismatch, and refuse before even asking for the PIN.
+
+### 8 · Beyond this PoC and close (2:35 – 2:50)
+
+**Visual:** a list of integrations appearing one by one, then the end card.
+**Captions:** *Any wallet as a co-signer · TON Connect & Telegram Wallet · Trading agents · Exchange 2FA · Enterprise approvals*
+**End card:** *Private Eye · github.com/shuva10v/private-eye-g2*
+
+> Private Eye is a building block, not a wallet. The same eyes-only PIN can co-sign any wallet, approve dApp transactions, gate a trading agent, or replace a second factor. Private Eye: approve with your eyes, not your hands.
+
+## Capturing the remaining assets
+
+**Before any take:** the simulator and `npm run dev` running (the app talks to the deployed stack by default), glasses paired with the bot, wallet holding at least 0.3 GRAM from `@testgiver_ton_bot`. One correct payment resets both PIN counters.
+
+- **Lens recording (A1, again if needed):** run `sh tools/demo-run.sh`, start a screen recording of the glasses window (Cmd+Shift+5 → Record Selected Portion), then send `send 0.05 gram to g2-glasses-demo.ton`. The script approves, turns the wheel at a watchable pace (`PIN_STEP_MS`, default 550 ms), and waits for the result.
+- **Telegram:** record the Telegram window during the same take for a matching pair, or reuse A2/A3.
+- **Explorer (A5):** click the link in the bot's "Sent" message.
+- **Smoke test (A6):** `npx tsx infra/smoke.mjs <BotUrl> <GuardUrl>` (URLs from the stack outputs or `app/.env`). It uses throwaway wallet IDs and does not touch your wallet. Use a large terminal font.
+- **Lying server (A7):** redeploy the bot with `sam deploy --parameter-overrides DemoLieAddress=0QD9IzZvb59a4-luDvzMpIeg4hwwIPevM3fcnykNbmyREx7z` (from `infra/`), send a request, capture the lens, then redeploy with `DemoLieAddress=''`. Alternatively run the bot locally with `DEMO_LIE_ADDRESS=…` (see `infra/README.md`).
+- **Lens stills:** `sh tools/shot.sh raw.png && node tools/render.mjs raw.png out.png` gives the green-on-black look used in `docs/`.
+
+## If something goes wrong
+
+- **No request on the glasses:** the simulator pauses timers when its window is not focused. Click the simulator window, or tap the home screen once to poll immediately.
+- **"PIN entry locked by the PIN guard":** too many wrong PINs in rehearsal. Wait out the lock (1 h), or enrol again.
+- **"Too many wrong PINs":** the glasses' own 3-try cool-down (5 min). A correct PIN afterwards resets both counters.
+- **"Not enough GRAM":** top up from `@testgiver_ton_bot`.
+- **Bot silent:** check the webhook (`sh infra/set-webhook.sh <BotUrl>`) and that no local `npm run server` is running with the same bot token.
