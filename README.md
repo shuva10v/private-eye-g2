@@ -33,7 +33,7 @@ key = Ed25519( Argon2id( OPRF_guard( walletId ‖ PIN ),  salt = phone secret ) 
                   guard's per-wallet key   user's PIN            32 random bytes on the phone
 ```
 
-This repository uses it to approve TON transfers requested in Telegram. The factor itself is independent of TON, Telegram; see [Beyond this PoC](#beyond-this-poc).
+This repository uses it to approve TON transfers requested in Telegram. The factor itself is independent of TON and Telegram; see [Beyond this PoC](#beyond-this-poc).
 
 ## How it works
 
