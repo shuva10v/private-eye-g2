@@ -23,7 +23,7 @@ A **knowledge factor for wearables** with two properties, each enforced by crypt
 | Property | Mechanism |
 |---|---|
 | **Observer-proof entry** | Each digit is picked on a wheel whose start position is uniformly random and visible only in the lens. The swipes a bystander sees are statistically independent of the PIN. |
-| **Brute-force-proof verification** | The signing key is derived through an **OPRF** (RFC 9497) evaluated by a separate *PIN guard*. Every guess costs one guard evaluation; the guard allows **5** unconfirmed evaluations, then locks for 1 h, 4 h, 24 h... It never sees the PIN, and only a signature by the correct key resets the count. A full copy of the phone's storage is worth **5 guesses**, not 10,000. |
+| **Brute-force-proof verification** | The signing key is derived through an **[OPRF](https://en.wikipedia.org/wiki/Oblivious_pseudorandom_function)** ([RFC 9497](https://www.rfc-editor.org/rfc/rfc9497)) evaluated by a separate *PIN guard*. Every guess costs one guard evaluation; the guard allows **5** unconfirmed evaluations, then locks for 1 h, 4 h, 24 h... It never sees the PIN, and only a signature by the correct key resets the count. A full copy of the phone's storage is worth **5 guesses**, not 10,000. |
 
 The result is a real Ed25519 key that exists only for the milliseconds it takes to sign, derived from three things no single party holds:
 
@@ -33,7 +33,7 @@ key = Ed25519( Argon2id( OPRF_guard( walletId ‖ PIN ),  salt = phone secret ) 
                   guard's per-wallet key   user's PIN            32 random bytes on the phone
 ```
 
-This repository uses it to approve TON transfers requested in Telegram. The factor itself is independent of TON, Telegram and even of glasses; see [Beyond this PoC](#beyond-this-poc).
+This repository uses it to approve TON transfers requested in Telegram. The factor itself is independent of TON, Telegram; see [Beyond this PoC](#beyond-this-poc).
 
 ## How it works
 
@@ -74,7 +74,7 @@ Three packages and one service:
 ### 1. The wheel: nothing to observe
 
 - Digits 0–9 on a ring that wraps. Swipe up = next, swipe down = previous, tap = select, double tap = cancel.
-- **Each digit's wheel starts at a position drawn with `crypto.getRandomValues` and rejection sampling** (bytes ≥ 250 are redrawn), so all ten starts are exactly equally likely. Tested exhaustively over all 256 byte values and with chi-square over 200,000 draws; removing the rejection step makes the tests fail.
+- **Each digit's wheel starts at a position drawn with `crypto.getRandomValues` and rejection sampling** (bytes ≥ 250 are redrawn), so all ten starts are exactly equally likely.
 - Starts are generated in the app; the server neither supplies nor learns them.
 - Consequence: for any PIN digit, the number and direction of swipes are uniformly distributed (tested per digit). A recording of the hand reveals nothing.
 - After a digit is chosen the lens shows only progress (`● ● ○ ○`). The screen text is identical regardless of the digits already entered (tested).
@@ -88,7 +88,7 @@ Three packages and one service:
 **Each PIN attempt**:
 
 1. App: `x = "pinwheel-pin-v1|" ‖ walletId ‖ "|" ‖ PIN`; `(r, B) = blind(x)`; send `{walletId, B}`.
-2. Guard: atomically check and increment the wallet's unconfirmed-attempt counter (DynamoDB conditional write); refuse with `423` if locked; return `E = k·B` and a DLEQ proof (VOPRF, ristretto255-SHA512).
+2. Guard: atomically check and increment the wallet's unconfirmed-attempt counter (DynamoDB conditional write); refuse with `423` if locked; return `E = k·B` and a [DLEQ proof](https://www.rfc-editor.org/rfc/rfc9497#section-2.2) (VOPRF, ristretto255-SHA512).
 3. App: verify the proof against the pinned public key (a misbehaving guard is reported as a guard error, never as a wrong PIN); `y = finalize(x, r, E)`.
 4. App: `seed = Argon2id(y, salt = phone secret, 128 MiB, t = 4, p = 1)`; Ed25519 key pair from seed; compare its public key with the enrolled wallet public key. The app stores no PIN and no PIN hash: the only reference value is the public key, which is public anyway (it is the wallet address), and the only way to test a PIN against it is through the guard.
 5. Match: sign `"pinwheel-guard-confirm-v1|walletId|epoch"` and send to `/guard/confirm`, which resets the counter and bumps the epoch (so the signature cannot be replayed). Mismatch: "Wrong PIN"; the guard has already counted it.
@@ -146,9 +146,9 @@ Abuse limits: guard reserved concurrency (cost cap), pairing codes of 8 digits w
 
 The contribution is a reusable **eyes-only PIN**, not a wallet. Natural next integrations:
 
-- **Any wallet as a co-signer.** A W5 *extension* contract holding the glasses key with a per-transfer spending cap, while the wallet's own key is a 24-word recovery phrase kept offline (planned stretch "M6"). Big transfers keep their normal path; everyday ones get approved on the glasses.
+- **Any wallet as a co-signer.** A W5 *extension* contract holding the glasses key with a per-transfer spending cap, while the wallet's own key is a 24-word recovery phrase kept offline. Big transfers keep their normal path; everyday ones get approved on the glasses.
 - **TON Connect / Telegram Wallet / Mini Apps.** Approve dApp transactions on the lens instead of on the phone screen.
-- **Trading agents.** The same derivation with a secp256k1 key, registered as a Hyperliquid API (agent) wallet: place orders after a PIN on the glasses (planned stretch "M7").
+- **Trading agents.** The same derivation with a secp256k1 key, registered as a Hyperliquid API (agent) wallet: place orders after a PIN on the glasses.
 - **Exchange withdrawals and 2FA.** A second factor that is something you *know*, entered privately, and rate-limited by a service that cannot see it.
 - **Enterprise approvals.** Payments, deploys, access requests approved on glasses with a factor that a camera in the room cannot capture.
 - **Hardening the guard.** Run it inside a TEE, or split it into a threshold OPRF across independent operators, so no single guard operator can lock users out or (with a stolen phone) attack them; add a recovery path; let the guard notify the user directly on lockouts.
