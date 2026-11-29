@@ -15,7 +15,6 @@ Layout for the flow scenes: Telegram on the left, the glasses lens on the right.
 | A4 | Lens stills: home, confirm, wheel ×4, checking, sent, wrong PIN, rejected | ✅ | `docs/01…10-*.png` |
 | A5 | Explorer page of the transaction | ☐ to capture | open the link from A3 (tonviewer), screen-record a scroll |
 | A6 | Terminal: smoke test showing 5 guesses, then the lock | ☐ to capture | `npx tsx infra/smoke.mjs <BotUrl> <GuardUrl>` (see *Capturing*) |
-| A7 | Lens: "ADDRESS MISMATCH" (optional scene) | ☐ optional | needs the lying bot (see *Capturing*) |
 | A8 | Title card and end card | ☐ to make | text only; see scenes 1 and 8 |
 | A9 | Two simple diagrams: the wheel idea, the key formula | ☐ to make | can be built from the README text |
 
@@ -23,14 +22,14 @@ Layout for the flow scenes: Telegram on the left, the glasses lens on the right.
 
 ### 1 · Hook (0:00 – 0:12)
 
-**Visual:** title card on black, the lens still `03-wheel-start.png` fading in behind.
+**Visual:** smart glasses with a lock and PIN dots in the lenses, then the title.
 **Caption:** *Private Eye: an eyes-only PIN for smart glasses*
 
-> Smart glasses are the perfect place to approve a payment. The request is right in front of your eyes, and nobody else can read it.
+> Smart glasses like the Even G2 open up something new: a private channel for confirming digital signatures, especially crypto transactions. The request appears right in front of your eyes, and nobody else can read it.
 
 ### 2 · The problem (0:12 – 0:32)
 
-**Visual:** two caption beats over a dimmed lens still (or diagram A9).
+**Visual:** two caption beats over a photo of someone entering a PIN in a crowd while a stranger looks over their shoulder.
 **Caption 1:** *A tap proves nothing.*
 **Caption 2:** *A PIN can be watched, or copied and guessed.*
 
@@ -48,7 +47,7 @@ Layout for the flow scenes: Telegram on the left, the glasses lens on the right.
 | 1:02 | (hold) | "Checking PIN…" → "Sent" | *Signed on the glasses* |
 | 1:08 | A3: "Sent" + explorer link | "Sent" | *A real transfer on TON testnet* |
 
-> I ask the bot to send 0.05 gram to g2-glasses-demo.ton. The bot only forwards a request; the glasses look up the name on their own and show me exactly what will be signed.
+> Private Eye solves both problems. Here is how it works. I ask the bot to send 0.05 gram to g2-glasses-demo.ton. The bot only forwards a request; the glasses look up the name on their own and show me exactly what will be signed.
 > I approve with my PIN on the wheel. Each digit starts at a random position that only I can see.
 > The glasses derive the key, sign the transfer, send it, and forget the key. The bot confirms with a link to the explorer.
 
@@ -78,18 +77,9 @@ PASS  then locked for about 1 hour (423)
 **Caption 1:** *key = Ed25519( Argon2id( OPRF_guard(PIN), phone secret ) )*
 **Caption 2:** *A full copy of the phone = 5 guesses, not 10,000.*
 
-> Here is the part you can't see on the lens. The wallet key is derived from the PIN through an oblivious PRF run by the guard. The phone sends only a blinded value, so the guard learns nothing about the PIN, but every guess has to go through it. Steal a full copy of the phone, and you get five guesses. Then the guard locks: one hour, four hours, a day. Only a signature from the right key resets the count, and only the right PIN produces that key.
+> Now the secret sauce: blinding, the same trick that powers blind signatures. The wallet key is derived from the PIN with the help of the PIN guard ([an oblivious PRF](https://www.rfc-editor.org/rfc/rfc9497)). The phone sends only a blinded value, so the guard learns nothing about the PIN, but every guess has to go through it. Steal a full copy of the phone, and you get five guesses. Then the guard locks: one hour, four hours, a day. Only a signature from the right key resets the count, and only the right PIN produces that key.
 
-### 7 · The lying server (optional, 2:20 – 2:35)
-
-Use only if A7 is captured; otherwise cut it and give the time to scenes 3 and 8.
-
-**Visual:** Telegram shows a request; the lens shows *ADDRESS MISMATCH … Nothing was signed.*
-**Caption:** *The glasses never sign what the server prepared.*
-
-> And if the server is compromised and swaps the address? The glasses resolve the name themselves, see the mismatch, and refuse before even asking for the PIN.
-
-### 8 · Beyond this PoC and close (2:35 – 2:50)
+### 7 · Beyond this PoC and close (2:20 – 2:35)
 
 **Visual:** a list of integrations appearing one by one, then the end card.
 **Captions:** *Any wallet as a co-signer · TON Connect & Telegram Wallet · Trading agents · Exchange 2FA · Enterprise approvals*
@@ -105,7 +95,6 @@ Use only if A7 is captured; otherwise cut it and give the time to scenes 3 and 8
 - **Telegram:** record the Telegram window during the same take for a matching pair, or reuse A2/A3.
 - **Explorer (A5):** click the link in the bot's "Sent" message.
 - **Smoke test (A6):** `npx tsx infra/smoke.mjs <BotUrl> <GuardUrl>` (URLs from the stack outputs or `app/.env`). It uses throwaway wallet IDs and does not touch your wallet. Use a large terminal font.
-- **Lying server (A7):** redeploy the bot with `sam deploy --parameter-overrides DemoLieAddress=0QD9IzZvb59a4-luDvzMpIeg4hwwIPevM3fcnykNbmyREx7z` (from `infra/`), send a request, capture the lens, then redeploy with `DemoLieAddress=''`. Alternatively run the bot locally with `DEMO_LIE_ADDRESS=…` (see `infra/README.md`).
 - **Lens stills:** `sh tools/shot.sh raw.png && node tools/render.mjs raw.png out.png` gives the green-on-black look used in `docs/`.
 
 ## If something goes wrong
