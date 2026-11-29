@@ -17,9 +17,11 @@ async function shot() {
   const buf = Buffer.from(await (await fetch(`${B}/screenshot/glasses`)).arrayBuffer())
   return PNG.sync.read(buf)
 }
+// PIN_STEP_MS slows the wheel down for screen recordings (default: as fast as the simulator allows).
+const STEP = Number(process.env.PIN_STEP_MS ?? 150)
 async function input(action) {
   await fetch(`${B}/input`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) })
-  await wait(150)
+  await wait(STEP)
 }
 function crop(png, y0) {
   const out = []
@@ -92,6 +94,7 @@ if (cmd === 'calibrate') {
       for (const m of moves) await input(m)
       cur = recognise(await shot(), tpl)
       if (cur !== target) throw new Error('wheel did not land on the target digit')
+      if (STEP > 150) await wait(STEP) // let the viewer see the chosen digit before it is picked
       await input('click')
     }
     console.log('entered', arg.length, 'digits')

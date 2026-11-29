@@ -69,6 +69,41 @@ Three packages and one service:
 | `shared/` | Protocol types, amount parsing, testnet guard, guard protocol messages | Pure functions, tested on both sides |
 | `infra/` | AWS SAM stack, secrets setup, webhook, smoke test | See [infra/README.md](infra/README.md) |
 
+## What it looks like
+
+Glasses screens are captured from the Even Hub simulator (576×288 lens, shown green on black); one real payment on TON testnet.
+
+**1. Ask in Telegram.** The bot resolves the name and forwards a request to the paired glasses.
+
+![Telegram: send 0.05 gram to g2-glasses-demo.ton](docs/screen_g2_1.png)
+
+**2. Review on the lens.** The glasses resolve the name again on their own and show what will be signed.
+
+| | |
+|---|---|
+| ![Waiting for requests](docs/01-home.png) | ![Send 0.05 GRAM to g2-glasses-demo.ton, tap to approve](docs/02-confirm.png) |
+
+**3. Enter the PIN on the wheel.** Every digit starts at a random position, so the swipes say nothing about the PIN.
+
+| | |
+|---|---|
+| ![Wheel, first digit, random start 6](docs/03-wheel-start.png) | ![After one swipe](docs/04-wheel-turned.png) |
+| ![First digit picked, next wheel starts elsewhere](docs/05-wheel-next-digit.png) | ![Last digit](docs/06-wheel-last-digit.png) |
+
+**4. Sign and send.** The PIN guard counts the attempt, the key is derived, the transfer is signed and broadcast, and the key is wiped.
+
+| | |
+|---|---|
+| ![Checking PIN](docs/07-checking.png) | ![Sent 0.05 GRAM](docs/08-sent.png) |
+
+![Telegram: Sent 0.05 GRAM, explorer link](docs/screen_g2_2.png)
+
+**A wrong PIN** is counted by the guard and can be retried or rejected.
+
+| | |
+|---|---|
+| ![Wrong PIN, 1 try left](docs/09-wrong-pin.png) | ![Request rejected](docs/10-rejected.png) |
+
 ## Security design
 
 ### 1. The wheel: nothing to observe
