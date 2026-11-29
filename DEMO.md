@@ -74,10 +74,10 @@ PASS  parallel + sequential guesses -> exactly 5 evaluated (got 5)
 PASS  then locked for about 1 hour (423)
 ```
 
-**Caption 1:** *key = Ed25519( Argon2id( OPRF_guard(PIN), phone secret ) )*
+**Caption 1:** *The guard stamps a sealed envelope: it never sees the PIN.*
 **Caption 2:** *A full copy of the phone = 5 guesses, not 10,000.*
 
-> Now the secret sauce: blinding, the same trick that powers blind signatures. The wallet key is derived from the PIN with the help of the PIN guard ([an oblivious PRF](https://www.rfc-editor.org/rfc/rfc9497)). The phone sends only a blinded value, so the guard learns nothing about the PIN, but every guess has to go through it. Steal a full copy of the phone, and you get five guesses. Then the guard locks: one hour, four hours, a day. Only a signature from the right key resets the count, and only the right PIN produces that key.
+> Now the secret sauce: blinding. Think of a sealed envelope. The phone seals the PIN inside, and the PIN guard stamps the envelope without ever opening it ([an oblivious PRF](https://www.rfc-editor.org/rfc/rfc9497)). Only a stamped PIN produces the wallet key, so every guess has to go through the guard, and the guard counts every stamp. Steal a full copy of the phone, and you get five guesses. Then the guard locks: one hour, four hours, a day. Only a signature from the right key resets the count, and only the right PIN produces that key.
 
 ### 7 · Beyond this PoC and close (2:20 – 2:35)
 
