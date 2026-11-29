@@ -83,9 +83,9 @@ PASS  then locked for about 1 hour (423)
 
 **Visual:** a list of integrations appearing one by one, then the end card.
 **Captions:** *Any wallet as a co-signer · TON Connect & Telegram Wallet · Trading agents · Exchange 2FA · Enterprise approvals*
-**End card:** *Private Eye · github.com/shuva10v/private-eye-g2*
+**End card:** *Private Eye · A PIN no one can watch, and no one can guess. · github.com/shuva10v/private-eye-g2*
 
-> Private Eye is a building block, not a wallet. The same eyes-only PIN can co-sign any wallet, approve dApp transactions, gate a trading agent, or replace a second factor. Private Eye: approve with your eyes, not your hands.
+> Private Eye is a building block, not a wallet. The same eyes-only PIN can co-sign any wallet, approve dApp transactions, gate a trading agent, or replace a second factor. Private Eye: a PIN no one can watch, and no one can guess.
 
 ## Capturing the remaining assets
 
